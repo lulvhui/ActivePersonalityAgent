@@ -43,7 +43,7 @@ def curate(args, cfg):
         return
     if errors or pending:
         raise ValueError(f"Reviews are incomplete: {len(errors)} errors, {len(pending)} required items unreviewed; run curate-check")
-    if args.command == "curate-final":
+    if args.command in ("curate-final", "curate-ablate"):
         from .agent import ActiveAgent
         if args.api:
             from .backend import QwenAPIBackend
@@ -54,8 +54,22 @@ def curate(args, cfg):
             if args.k > 1 and args.temperature <= 0:
                 raise ValueError("Resampling K>1 Finals locally needs temperature > 0")
             backend = QwenBackend(cfg["model"], cfg["max_new_tokens"], args.temperature)
-        checks = read_json(args.judge_checks) if args.judge_checks else {}
         agent = ActiveAgent(backend, None, None, cfg)
+        if args.command == "curate-ablate":
+            if output.exists():
+                raise ValueError("Refusing to overwrite existing ablations; use a fresh output path")
+            by_id = {t["sample_id"]: t for t in trajectories}
+            resampled = {r["sample_id"]: r for r in read_json(args.final_candidates)}
+            ablations = []
+            for choice in read_json(args.final_reviews):
+                item = resampled.get(choice["sample_id"])
+                if choice.get("chosen") is None or item is None or item["memory_fingerprint"] != choice["memory_fingerprint"]:
+                    continue
+                ablations.append(curation.ablate_final(agent, by_id[choice["sample_id"]], item, choice["chosen"]))
+                write_json(output, ablations)
+            print(f"Ablated cited evidence for {len(ablations)} chosen Finals: {output}")
+            return
+        checks = read_json(args.judge_checks) if args.judge_checks else {}
         resampled = []
         for trajectory in trajectories:
             memory, _, dropped = curation.reviewed_memory(trajectory, reviews, checks.get(trajectory["sample_id"]))
@@ -70,10 +84,8 @@ def curate(args, cfg):
         print(f"Resampled {args.k} Finals for {len(resampled)} samples: {output}")
         return
     from transformers import AutoTokenizer
-    labels = {r["id"]: r.get("labels") for r in read_jsonl(args.manifest) if r["split"] == "train"}
     perception, final, report = curation.export_curated(trajectories, reviews, read_json(args.final_candidates), read_json(args.final_reviews),
-                                                        labels, AutoTokenizer.from_pretrained(args.tokenizer, local_files_only=True),
-                                                        args.max_final_error)
+                                                        read_json(args.ablations), AutoTokenizer.from_pretrained(args.tokenizer, local_files_only=True))
     write_jsonl(output/"perception.jsonl", perception)
     write_jsonl(output/"final.jsonl", final)
     write_json(output/"export_report.json", report)
@@ -121,25 +133,33 @@ def main():
     p.add_argument("--trajectories", required=True)
     p.add_argument("--reviews", required=True)
     p.add_argument("--output")
-    p = sub.add_parser("curate-final", help="Resample Final K times on the reviewed Memory for a label-blind human choice")
-    p.add_argument("--trajectories", required=True)
-    p.add_argument("--reviews", required=True)
-    p.add_argument("--judge-checks", help="judge_checks.json from curate-prescreen")
-    p.add_argument("--output", required=True)
-    p.add_argument("--k", type=int, default=4)
-    p.add_argument("--temperature", type=float, default=.7, help="Local model sampling temperature")
-    p.add_argument("--api", action="store_true", help="Use the hosted teacher instead of the local model")
-    p.add_argument("--base-url")
-    p.add_argument("--reasoning-effort", choices=["none", "low", "medium", "xhigh"], default="medium")
-    p.add_argument("--allow-external", action="store_true")
-    p = sub.add_parser("curate-export", help="Export reviewed perception rows and label-gated Final rows for SFT")
+    for name, text in (("curate-final", "Resample Final K times on the reviewed Memory for a label-blind human choice"),
+                       ("curate-ablate", "Re-run the chosen Final without each trait's cited records (evidence-reliance check)")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--trajectories", required=True)
+        p.add_argument("--reviews", required=True)
+        if name == "curate-final":
+            p.add_argument("--judge-checks", help="judge_checks.json from curate-prescreen")
+            p.add_argument("--output", required=True)
+            p.add_argument("--k", type=int, default=4)
+        else:
+            p.add_argument("--final-candidates", required=True)
+            p.add_argument("--final-reviews", required=True)
+            p.add_argument("--output", required=True, help="ablations.json")
+            p.set_defaults(k=1)
+        p.add_argument("--temperature", type=float, default=.7 if name == "curate-final" else 0.,
+                       help="Local model sampling temperature (greedy for ablation, so a change is not sampling noise)")
+        p.add_argument("--api", action="store_true", help="Use the hosted teacher instead of the local model")
+        p.add_argument("--base-url")
+        p.add_argument("--reasoning-effort", choices=["none", "low", "medium", "xhigh"], default="medium")
+        p.add_argument("--allow-external", action="store_true")
+    p = sub.add_parser("curate-export", help="Export reviewed perception rows and validity-gated Final rows for SFT (no labels read)")
     p.add_argument("--trajectories", required=True)
     p.add_argument("--reviews", required=True)
     p.add_argument("--final-candidates", required=True)
     p.add_argument("--final-reviews", required=True)
-    p.add_argument("--manifest", default="runs/data/train.jsonl")
+    p.add_argument("--ablations", required=True, help="ablations.json from curate-ablate")
     p.add_argument("--tokenizer", required=True, help="Local student tokenizer; API token IDs are never trained on")
-    p.add_argument("--max-final-error", type=float, default=.25, help="Mean ordinal error / 4 allowed for the chosen Final")
     p.add_argument("--output", required=True)
     p = sub.add_parser("rl-final", help="Stage 3: GRPO on Final only with fixed Memory and per-trait token advantages")
     p.add_argument("--rollouts", required=True, help="Student train trajectories whose Memory stays fixed")
@@ -200,7 +220,7 @@ def main():
         write_json(args.output, result)
         print(json.dumps(result, indent=2))
         return
-    if args.command in ("curate-prescreen", "curate-check", "curate-final", "curate-export"):
+    if args.command in ("curate-prescreen", "curate-check", "curate-final", "curate-ablate", "curate-export"):
         curate(args, cfg)
         return
     if args.command == "rl-final":

@@ -72,8 +72,11 @@ ASR 时间仍是未验证的检索提示，不作为精确媒体对齐真值。M
 
 1. `curate-prescreen`：规则检查（数值测量、动机推断、缺失通道用语）和可选的本地 Judge 逐条检查。被标记或 Judge 判为不支持的条目必须人工审核，其余按 `--sample-rate` 抽查以校准 Judge；输出 `reviews.json` 与 `review_packet.md`。审核感知数据时不看标签。
 2. 人工在 `reviews.json` 中对每条填写 `action`（keep / edit / drop）、`reviewer`，修改或删除时填写 `reason_code`，修改时 `corrected_text` 保持原 JSON 结构。`curate-check` 校验审核并报告 Judge、规则与人工的一致率。
-3. `curate-final`：在审核后的 Memory 上重新生成 K 次 Final（本地或 `--api` 教师），生成 `final_packet.md` 与 `final_reviews.json`。审核者在看标签前选择证据使用最合理的一次。
-4. `curate-export`：导出 `perception.jsonl`（不使用标签）与 `final.jsonl`（所选 Final 再经标签门槛，平均序数误差不超过 `--max-final-error`）。修改过的目标用学生分词器重新编码并标记。
+3. `curate-final`：在审核后的 Memory 上重新生成 K（≥2）次 Final（本地或 `--api` 教师），生成 `final_packet.md` 与 `final_reviews.json`。审核者不看标签，选出证据使用最合理的一次，并逐特质判定 `supported` / `unsupported`（引用的发现不足以支持该等级、忽略反向发现、或应为 null 时为 unsupported）。
+4. `curate-ablate`：对所选 Final 的每个非 null 特质，去掉其引用的记录后重跑一次 Final（每个有引用的特质一次调用）。等级改变或变为 null 记为 changed；未改变或无引用说明结论不依赖证据。
+5. `curate-export`：导出 `perception.jsonl` 与 `final.jsonl`，全程不读标签。Final 须同时满足：逐特质审核均为 supported；所选等级在至少一半重采样中出现（稳定）；去证据检验全部为 changed 或 null。修改过的目标用学生分词器重新编码并标记。
+
+推导分数（IELTS 为两两比较的 Bradley–Terry 能力值线性映射到另一模型的绝对分）不作为 Final 的筛选真值，只在评估中作为外部参照。
 
 SFT 只监督模型生成的粗扫、Observe/候选和 Final Token；调度器及 Python 结果不是目标 Token。`evaluate --train-manifest` 同时报告每个特质取 Train 众数的基线。
 
@@ -81,7 +84,8 @@ SFT 只监督模型生成的粗扫、Observe/候选和 Final Token；调度器�
 python -m amp.cli curate-prescreen --trajectories runs/teacher/trajectories.json --output runs/curation --judge-model /path/to/7B
 python -m amp.cli curate-check --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json
 python -m amp.cli curate-final --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --judge-checks runs/curation/judge_checks.json --output runs/curation/final --k 4
-python -m amp.cli curate-export --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --tokenizer /path/to/student --output runs/sft_data
+python -m amp.cli curate-ablate --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --output runs/curation/final/ablations.json --api
+python -m amp.cli curate-export --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --ablations runs/curation/final/ablations.json --tokenizer /path/to/student --output runs/sft_data
 python -m amp.cli sft --data runs/sft_data/perception.jsonl runs/sft_data/final.jsonl --output runs/sft
 python -m amp.cli rl-final --rollouts runs/student_train/trajectories.json --adapter runs/sft/epoch_1 --judge-model /path/to/7B --output runs/rl_final
 ```

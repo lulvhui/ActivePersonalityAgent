@@ -157,11 +157,11 @@ class ReviewedMemoryTests(unittest.TestCase):
 
 class FinalAndExportTests(unittest.TestCase):
     def setUp(self):
-        self.t, reader = teacher()
+        self.t, self.reader = teacher()
         self.reviews = review_all(curation.prescreen([self.t], sample_rate=0.)[0])
         memory, _, _ = curation.reviewed_memory(self.t, self.reviews)
-        agent = ActiveAgent(reader, None, None, CFG)
-        self.resampled = [curation.resample_final(agent, self.t, memory, 3)]
+        self.agent = ActiveAgent(self.reader, None, None, CFG)
+        self.resampled = [curation.resample_final(self.agent, self.t, memory, 3)]
 
     def test_resample_uses_reviewed_memory_and_differs(self):
         item = self.resampled[0]
@@ -170,39 +170,95 @@ class FinalAndExportTests(unittest.TestCase):
         payload = json.loads(item['candidates'][0]['decision']['messages'][-1]['content'][-1]['text'])
         self.assertIn('Says she bakes cakes', json.dumps(payload['memory']))
         self.assertNotIn('labels', json.dumps(payload))
-        self.assertIn('choose before seeing labels', curation.final_packet(self.resampled))
+        packet = curation.final_packet(self.resampled)
+        self.assertIn('labels are not shown', packet)
+        self.assertIn('supported', packet)
 
-    def choose(self, index, **change):
+    def choose(self, index, verdict='supported', **change):
         choice = curation.final_review_template(self.resampled[0])
         choice.update(chosen=index, reviewer='rater1', reason='best supported', **change)
+        if index is not None:
+            choice['traits'] = {t: verdict for t in TRAITS}
         return [choice]
 
-    def export(self, choices, labels):
-        return curation.export_curated([self.t], self.reviews, self.resampled, choices, labels, Tokenizer())
+    def stable(self, levels=('low', 'low', 'medium')):
+        """Candidates whose levels follow `levels`; every trait cites M1 so it can be ablated."""
+        for candidate, level in zip(self.resampled[0]['candidates'], levels):
+            for t in TRAITS:
+                candidate['final'][t]['level'] = level
+            candidate['contextual'] = [dict(trait=t, context_type='reported', context='family', expression='bakes',
+                                            citations=['M1']) for t in TRAITS]
 
-    def test_export_splits_perception_and_label_gated_final(self):
-        near = {t: LEVELS.index('low') for t in TRAITS}  # candidate 1 is 'low' everywhere
-        perception, final, report = self.export(self.choose(1), {'IELTS:1': near})
+    def ablations(self, choices, status='changed'):
+        item = self.resampled[0]
+        return [dict(sample_id=item['sample_id'], memory_fingerprint=item['memory_fingerprint'], chosen=choices[0]['chosen'],
+                     traits={t: dict(status=status, level_after=None) for t in TRAITS})]
+
+    def export(self, choices, ablations=None):
+        return curation.export_curated([self.t], self.reviews, self.resampled, choices,
+                                       self.ablations(choices) if ablations is None else ablations, Tokenizer())
+
+    def test_export_gates_final_without_labels(self):
+        self.stable()
+        perception, final, report = self.export(self.choose(0))
         self.assertEqual(len(perception), len(self.reviews))
         self.assertTrue(all(r['split'] == 'train' and r['tokens'] for r in perception))
         self.assertEqual(len(final), 1)
-        self.assertEqual(final[0]['curation']['basis'], 'human_choice_label_gated')
+        self.assertEqual(final[0]['curation']['basis'], 'human_choice_validity_gated')
         self.assertEqual(final[0]['tokens'][-5:], [ord(c) for c in '<eos>'])
         self.assertEqual(report['final_rows'], 1)
-        far = {t: 4 for t in TRAITS}
-        for choices, labels, reason in [(self.choose(0), {'IELTS:1': far}, 'label_gate'),
-                                        (self.choose(1, labels_seen=True), {'IELTS:1': near}, 'chosen_with_labels_visible'),
-                                        (self.choose(1), {}, 'no_sample_labels'),
-                                        (self.choose(None), {'IELTS:1': near}, 'no_candidate_chosen')]:
-            _, final, report = self.export(choices, labels)
-            self.assertEqual(final, [])
+        self.assertNotIn('label', json.dumps(report['note']).replace('labels never', ''))
+
+    def test_each_validity_gate_drops_the_final(self):
+        self.stable()
+        cases = [(self.choose(0, verdict='unsupported'), None, 'trait_unsupported'),
+                 (self.choose(0, verdict=None), None, 'trait_review_missing'),
+                 (self.choose(2), None, 'unstable'),  # medium appears once in three
+                 (self.choose(0), [], 'ablation_missing'),
+                 (self.choose(0), 'unchanged', 'evidence_insensitive'),
+                 (self.choose(0), 'uncited', 'evidence_insensitive'),
+                 (self.choose(0, labels_seen=True), None, 'chosen_with_labels_visible'),
+                 (self.choose(None), None, 'no_candidate_chosen')]
+        for choices, ablation, reason in cases:
+            ablations = self.ablations(choices, ablation) if isinstance(ablation, str) else ablation
+            _, final, report = self.export(choices, ablations)
+            self.assertEqual(final, [], reason)
             self.assertEqual(report['dropped'][-1]['reason'], reason)
 
+    def test_stability_uses_share_of_candidates(self):
+        self.stable(('low', 'low', 'medium'))
+        stable = curation.stability(self.resampled[0], 0)
+        self.assertTrue(all(stable.values()))
+        self.assertFalse(any(curation.stability(self.resampled[0], 2).values()))
+
+    def test_ablation_removes_cited_records_per_trait(self):
+        class Sensitive(FinalReader):
+            """High while M1 is in Memory; null once it is removed."""
+            def generate(self, messages, kind, step):
+                if kind != 'final':
+                    return super().generate(messages, kind, step)
+                self.calls = getattr(self, 'calls', 0)+1
+                memory = json.loads(messages[-1]['content'][-1]['text'])['memory']
+                level = 'high' if 'Says she bakes' in json.dumps(memory) else None
+                obj = {**{t: level for t in TRAITS}, 'reasoning': 'r', 'contextual': []}
+                return obj, dict(messages=messages, kind=kind, step=step, text=json.dumps(obj), tokens=[], offline=True)
+        self.stable(('high', 'high', 'high'))
+        self.resampled[0]['candidates'][0]['contextual'] = [dict(trait='A', context_type='reported', context='family',
+                                                                 expression='bakes', citations=['M1'])]
+        reader = Sensitive()
+        agent = ActiveAgent(reader, None, None, CFG)
+        result = curation.ablate_final(agent, self.t, self.resampled[0], 0)
+        self.assertEqual(result['traits']['A'], dict(status='changed', level_after=None, removed=['M1']))
+        self.assertEqual(result['traits']['O']['status'], 'uncited')
+        self.assertEqual(reader.calls, 1)  # only the one cited, non-null trait is re-run
+        self.assertEqual(result['memory_fingerprint'], self.resampled[0]['memory_fingerprint'])
+
     def test_edited_perception_target_is_retokenized(self):
+        self.stable()
         record = next(r for r in self.reviews if r['record_id'] == 'M1')
         fixed = json.dumps(dict(observations=['Says she bakes for her parents.'], candidates=[]))
         record.update(action='edit', reason_code='unsupported', corrected_text=fixed)
-        perception, _, report = self.export(self.choose(1), {'IELTS:1': {t: 1 for t in TRAITS}})
+        perception, _, report = self.export(self.choose(0))
         row = next(r for r in perception if r['curation']['review_key'] == record['key'])
         self.assertEqual(row['text'], fixed)
         self.assertEqual(row['tokens'], [ord(c) for c in fixed+'<eos>'])
@@ -214,7 +270,7 @@ class FinalAndExportTests(unittest.TestCase):
         self.reviews[0]['action'] = None
         self.reviews[0]['priority'] = 'must'
         with self.assertRaises(ValueError):
-            self.export(self.choose(1), {})
+            self.export(self.choose(0))
 
 
 class MajorityBaselineTests(unittest.TestCase):

@@ -1,9 +1,11 @@
 """Teacher data curation for SFT: automatic pre-screen, human review, Final resampling, split export.
 
 Perception targets (coarse scan and Observe outputs) are judged only for fidelity to
-their source; labels never enter that review. Final targets are resampled on the
-reviewed Memory, chosen by a reviewer who does not see labels, and only then gated by
-labels. Rule flags and Judge verdicts prioritize review; they are not verdicts.
+their source. Final targets are resampled on the reviewed Memory and gated without
+labels by validity checks: a reviewer who does not see labels judges whether the cited
+evidence supports each trait conclusion; the chosen level must recur across resamples;
+and removing a trait's cited records must change that trait's conclusion. Labels never
+enter curation. Rule flags and Judge verdicts prioritize review; they are not verdicts.
 """
 import random
 import re
@@ -12,7 +14,6 @@ from copy import deepcopy
 from .common import TRAITS, digest, parse_json
 from .perception import decode_observation
 from .state import memory_records, record_source
-from .teca import final_trait_loss
 
 RULES = {
     'numeric_measurement': r'\b\d+(?:\.\d+)?\s?(?:Hz|kHz|ms|milliseconds?|semitones?|dB|%)(?![A-Za-z])|\bF0\b',
@@ -26,6 +27,7 @@ MISSING_CHANNEL = {
 ACTIONS = ('keep', 'edit', 'drop')
 REASON_CODES = ('measurement', 'motive', 'modality', 'unsupported', 'timing', 'speaker', 'other')
 PERCEPTION_KINDS = ('candidate_scan', 'memory')
+TRAIT_VERDICTS = ('supported', 'unsupported')
 
 
 def rule_flags(text, modality=None):
@@ -226,13 +228,18 @@ def reviewed_memory(trajectory, reviews, judge_checks=None):
     return memory, checks, dropped
 
 
-def resample_final(agent, trajectory, memory, k):
-    """K Final generations on fixed (reviewed) Memory, with the trajectory's own perception end and question."""
-    if k < 1:
-        raise ValueError('k must be positive')
+def final_inputs(trajectory):
     pending = sum(x.get('status') == 'pending' for x in trajectory.get('pool', []))
     perception_end = dict(reason=trajectory['stop_reason'], observations=len(trajectory['steps']), pending_candidates=pending)
     question = next((o.get('question', '') for o in trajectory['observations'].values()), '')
+    return perception_end, question
+
+
+def resample_final(agent, trajectory, memory, k):
+    """K Final generations on fixed (reviewed) Memory, with the trajectory's own perception end and question."""
+    if k < 2:
+        raise ValueError('k must be at least 2: the stability check compares resampled Finals')
+    perception_end, question = final_inputs(trajectory)
     candidates = []
     for index in range(k):
         result = agent.final_stage(memory, trajectory['observations'], question, perception_end, trajectory['score'], len(trajectory['steps']))
@@ -242,12 +249,84 @@ def resample_final(agent, trajectory, memory, k):
 
 
 def final_review_template(resampled):
+    """Choose a candidate, then judge each trait of it: supported (the cited findings warrant this level, or null when
+    support is missing) or unsupported (setting-required, absent or cut-off behavior used as strong evidence, opposing
+    findings ignored, or a level where null is warranted)."""
     return dict(sample_id=resampled['sample_id'], memory_fingerprint=resampled['memory_fingerprint'],
-                candidates=len(resampled['candidates']), chosen=None, reviewer='', reason='', labels_seen=False)
+                candidates=len(resampled['candidates']), chosen=None, traits={t: None for t in TRAITS},
+                reviewer='', reason='', labels_seen=False)
 
 
-def export_curated(trajectories, reviews, resampled, final_reviews, labels, tokenizer, max_error=.25):
-    """Return (perception rows, Final rows, report). Labels gate only the chosen Final, never perception."""
+def stability(resampled, chosen):
+    """Per trait: the chosen level (or null) recurs in at least half of the resampled Finals."""
+    candidates = resampled['candidates']
+    levels = {t: [c['final'][t]['level'] for c in candidates] for t in TRAITS}
+    target = candidates[chosen]['final']
+    return {t: 2*levels[t].count(target[t]['level']) >= len(candidates) for t in TRAITS}
+
+
+def trait_citations(candidate):
+    cited = {t: [] for t in TRAITS}
+    for item in candidate['contextual']:
+        cited[item['trait']] += [ref for ref in item['citations'] if ref not in cited[item['trait']]]
+    return cited
+
+
+def ablate_final(agent, trajectory, resampled, chosen):
+    """Evidence reliance: for each non-null trait, re-run Final without that trait's cited records.
+
+    changed: the level moves or becomes null; unchanged: the conclusion did not depend on its cited evidence;
+    uncited: no saved record was cited for it, so reliance cannot be shown. One Final call per cited trait.
+    Run greedily where possible: a sampled re-run can change by chance, and the stability check bounds that only partly.
+    """
+    candidate = resampled['candidates'][chosen]
+    perception_end, question = final_inputs(trajectory)
+    traits = {}
+    for t, refs in trait_citations(candidate).items():
+        level = candidate['final'][t]['level']
+        if level is None:
+            traits[t] = dict(status='null', level_after=None, removed=[])
+            continue
+        if not refs:
+            traits[t] = dict(status='uncited', level_after=None, removed=[])
+            continue
+        memory = deepcopy(resampled['memory'])
+        memory['observations'] = [r for r in memory['observations'] if r['id'] not in refs]
+        result = agent.final_stage(memory, trajectory['observations'], question, perception_end, trajectory['score'], len(trajectory['steps']))
+        after = result['final'][t]['level'] if result['final_status'] == 'generated' else level
+        traits[t] = dict(status='changed' if after != level else 'unchanged', level_after=after, removed=refs)
+    return dict(sample_id=resampled['sample_id'], memory_fingerprint=resampled['memory_fingerprint'], chosen=chosen, traits=traits)
+
+
+def final_gate(item, choice, ablation):
+    """The first failed check for a chosen Final, or None when it passes every label-free check."""
+    if item is None or item['memory_fingerprint'] != choice['memory_fingerprint']:
+        return 'stale_or_missing_resample'
+    if choice.get('chosen') is None:
+        return 'no_candidate_chosen'
+    if not str(choice.get('reviewer') or '').strip():
+        return 'reviewer_missing'
+    if choice.get('labels_seen'):
+        return 'chosen_with_labels_visible'
+    candidate = item['candidates'][choice['chosen']]
+    if candidate['final_status'] != 'generated' or candidate['contextual_errors']:
+        return 'invalid_final'
+    verdicts = choice.get('traits') or {}
+    if any(verdicts.get(t) not in TRAIT_VERDICTS for t in TRAITS):
+        return 'trait_review_missing'
+    if any(verdicts[t] != 'supported' for t in TRAITS):
+        return 'trait_unsupported'
+    if not all(stability(item, choice['chosen']).values()):
+        return 'unstable'
+    if ablation is None or ablation['memory_fingerprint'] != item['memory_fingerprint'] or ablation['chosen'] != choice['chosen']:
+        return 'ablation_missing'
+    if any(ablation['traits'][t]['status'] not in ('changed', 'null') for t in TRAITS):
+        return 'evidence_insensitive'
+    return None
+
+
+def export_curated(trajectories, reviews, resampled, final_reviews, ablations, tokenizer):
+    """Return (perception rows, Final rows, report). No label is read: Final rows pass label-free validity checks."""
     errors, pending = check_reviews(trajectories, reviews)
     if errors or pending:
         raise ValueError(f'Reviews are incomplete: {len(errors)} errors, {len(pending)} required items unreviewed')
@@ -273,34 +352,22 @@ def export_curated(trajectories, reviews, resampled, final_reviews, labels, toke
         edited = review.get('action') == 'edit'
         perception.append(row(decision, review['corrected_text'] if edited else decision['text'], review['sample_id'], edited, basis, review['key']))
     resampled_by_id = {r['sample_id']: r for r in resampled}
+    ablation_by_id = {a['sample_id']: a for a in ablations}
     for choice in final_reviews:
         sample_id = choice['sample_id']
         item = resampled_by_id.get(sample_id)
-        reason = None
-        if item is None or item['memory_fingerprint'] != choice['memory_fingerprint']:
-            reason = 'stale_or_missing_resample'
-        elif choice.get('chosen') is None:
-            reason = 'no_candidate_chosen'
-        elif not str(choice.get('reviewer') or '').strip():
-            reason = 'reviewer_missing'
-        elif choice.get('labels_seen'):
-            reason = 'chosen_with_labels_visible'
-        if reason is None:
-            candidate = item['candidates'][choice['chosen']]
-            if candidate['final_status'] != 'generated' or candidate['contextual_errors']:
-                reason = 'invalid_final'
-            elif set(labels.get(sample_id) or {}) != set(TRAITS):
-                reason = 'no_sample_labels'
-            elif final_trait_loss(labels[sample_id], candidate['final']) > max_error:
-                reason = 'label_gate'
+        reason = final_gate(item, choice, ablation_by_id.get(sample_id))
         if reason:
             dropped.append(dict(key=f'{sample_id}#final', reason=reason))
             continue
-        final_rows.append(row(candidate['decision'], candidate['decision']['text'], sample_id, False, 'human_choice_label_gated', f'{sample_id}#final'))
+        candidate = item['candidates'][choice['chosen']]
+        final_rows.append(row(candidate['decision'], candidate['decision']['text'], sample_id, False, 'human_choice_validity_gated', f'{sample_id}#final'))
     report = dict(perception_rows=len(perception), final_rows=len(final_rows),
                   perception_by_basis=dict(Counter(r['curation']['basis'] for r in perception)),
-                  dropped=dropped, agreement=agreement(reviews), max_final_error=max_error,
-                  note='Perception rows are selected without labels; Final rows are reviewer-chosen without labels, then label-gated.')
+                  final_dropped=dict(Counter(d['reason'] for d in dropped if d['key'].endswith('#final'))),
+                  dropped=dropped, agreement=agreement(reviews),
+                  note='labels never enter curation: perception rows are source-reviewed; Final rows need per-trait support review, '
+                       'stability across resamples and sensitivity to removing cited evidence.')
     return perception, final_rows, report
 
 
@@ -322,9 +389,11 @@ def review_packet(trajectories, reviews):
 
 
 def final_packet(resampled):
-    lines = ['# Final choice (labels are not shown; choose before seeing labels)', '',
+    lines = ['# Final choice (labels are not shown)', '',
              'Choose the candidate whose levels are best supported by cited findings, that does not use setting-required or absent behavior as strong evidence, '
-             'and that returns null when support is missing. Set chosen, reviewer and reason in final_reviews.json.', '']
+             'and that returns null when support is missing. Then mark each trait of the chosen candidate supported or unsupported '
+             '(unsupported: the cited findings do not warrant the level, opposing findings are ignored, or null is warranted). '
+             'Set chosen, traits, reviewer and reason in final_reviews.json.', '']
     for item in resampled:
         lines += [f"## {item['sample_id']}", '']
         for candidate in item['candidates']:
