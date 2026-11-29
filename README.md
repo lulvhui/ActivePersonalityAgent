@@ -60,13 +60,28 @@ python -m amp.cli infer --manifest runs/data/dev.jsonl --dataset IELTS --limit 1
 
 使用既有按人划分的 Train/Dev/Test。RecruitView 推理将所选人物的多个原始问答视频拼接，并保留问题及时间映射。其人物级输入标记为 `person_unresolved`，不把逐回答标签自动平均成人物真值。正式人物级训练与评价必须先解决对应标签。
 
+### 标签的含义
+
+IELTS 原始分数不是逐人绝对评分。生成脚本（`ACM_MM/IELTS/utils/max_compute_label.py`）把每个特质的两两比较（AI 与两轮人工，冲突时人工优先，每人约 6 次比较）拟合为 Bradley–Terry 能力值，再线性映射到另一模型绝对打分的均值与标准差。因此人工信息只在排序中；分数的绝对高低（如 N 中位数约 35）不代表群体整体偏高或偏低，相邻分数常只差一两次胜负。`amp/data.py` 再按 Train 五分位切成五档，是程序生成的相对等级。`last_label.csv` 的确切生成版本与 ASR 标签源存在差异，正式版本尚待确认。
+
+据此，推导分数不作为 Final 的筛选真值：教师 Final 按下文的效度检验筛选，分数只在评估中作为外部参照。RecruitView 标签来源不同，不适用上述结论。
+
 ASR 时间仍是未验证的检索提示，不作为精确媒体对齐真值。M 记录引用实际 Observe 的窗口和模态；来源合法不等于内容或人格解释已通过语义审查。
 
 ## 教师轨迹、SFT 与 TECA
 
 保留 Teacher Trajectory SFT → GRPO/TECA 路线，当前统一使用观察记录 Memory。旧 Cue/原子证据/Memory Tool 轨迹不能直接导入，需按当前协议重新生成。
 
-现有独立 Judge 按每个 M 记录检查实际来源中的发现，并评价 Final。检查结果与记录、来源指纹绑定；缺失或过期检查不能使教师轨迹通过筛选或获得正向 Memory 质量信用。真实标签仅用于离线筛选和训练奖励，不进入 Agent、Memory 或 Jev 输入。
+现有独立 Judge 按每个 M 记录检查实际来源中的发现，并评价 Final。检查结果与记录、来源指纹绑定；缺失或过期检查不能使教师轨迹通过筛选或获得正向 Memory 质量信用。标签不进入 Agent、Memory、Jev 输入，也不参与教师数据整理；目前只用于离线评估和 `rl-final` 奖励（后者待按新方案调整）。
+
+Final 是否合理不以单一推导分数判断，而按四层效度检验：
+
+1. 推理成立：不看标签的审核者判断所引用的发现能否支持每个特质的等级（或应为 null）。
+2. 依赖证据：去掉某特质引用的记录后，该特质结论应改变；不变或无引用说明结论来自先验。
+3. 稳定与区分：多次重采样等级一致，但不同人之间要有差异，单一特质对所有人同档视为没有测量能力。
+4. 外部趋同：与原始人工两两比较的方向一致（人工与 AI 一致率 0.79–0.87 为参照）；推导分数的 Spearman 与基线作补充。
+
+前三层用于筛选 SFT 的 Final（见下），第四层用于批次评估。
 
 教师数据按决策整理，感知与 Final 分开（`amp/curation.py`）：
 
@@ -76,7 +91,7 @@ ASR 时间仍是未验证的检索提示，不作为精确媒体对齐真值。M
 4. `curate-ablate`：对所选 Final 的每个非 null 特质，去掉其引用的记录后重跑一次 Final（每个有引用的特质一次调用）。等级改变或变为 null 记为 changed；未改变或无引用说明结论不依赖证据。
 5. `curate-export`：导出 `perception.jsonl` 与 `final.jsonl`，全程不读标签。Final 须同时满足：逐特质审核均为 supported；所选等级在至少一半重采样中出现（稳定）；去证据检验全部为 changed 或 null。修改过的目标用学生分词器重新编码并标记。
 
-推导分数（IELTS 为两两比较的 Bradley–Terry 能力值线性映射到另一模型的绝对分）不作为 Final 的筛选真值，只在评估中作为外部参照。
+采集顺序：感知数据的审核不依赖标签，可以先扩大采集；Final 先在已有人物上确认上述检验能区分有无证据依赖，再扩大。
 
 SFT 只监督模型生成的粗扫、Observe/候选和 Final Token；调度器及 Python 结果不是目标 Token。`evaluate --train-manifest` 同时报告每个特质取 Train 众数的基线。
 
@@ -90,7 +105,7 @@ python -m amp.cli sft --data runs/sft_data/perception.jsonl runs/sft_data/final.
 python -m amp.cli rl-final --rollouts runs/student_train/trajectories.json --adapter runs/sft/epoch_1 --judge-model /path/to/7B --output runs/rl_final
 ```
 
-`rl-final` 固定学生轨迹的 Memory，对同一份 Memory 采样一组 Final 做 GRPO：每个特质的等级 Token 只接收该特质的组内优势，其余 Token 接收各特质优势的均值加 Judge 忠实度项；参考策略为冻结的 SFT 适配器。
+`rl-final` 固定学生轨迹的 Memory，对同一份 Memory 采样一组 Final 做 GRPO：每个特质的等级 Token 只接收该特质的组内优势，其余 Token 接收各特质优势的均值加 Judge 忠实度项；参考策略为冻结的 SFT 适配器。其等级奖励目前仍为与五分位标签的序数误差，与上文标签含义不一致，正式使用前需改为基于排序或人工比较的奖励。
 
 TECA 的 clipped GRPO 和冻结 SFT reference 保持不变。当前 Memory 段使用轨迹优势加来源忠实性信用：支持为正，不支持/错误来源为负，未知、空观察、重复计入旧更新为零。该信用不判断人格标签方向，不估算反事实效用。
 
@@ -101,6 +116,10 @@ TECA 的 clipped GRPO 和冻结 SFT reference 保持不变。当前 Memory 段�
 Jev 的可替换接口、概率、缓存、费用和原始响应保留。仅显式授权外部访问后才能调用；它接收去标识化的已观察描述，不接收候选计划、人格真值或原始媒体。空描述不调用 API。正式使用概率反馈前仍需 Dev 能力及校准验证。
 
 ## 验证与结果
+
+[标签尺度诊断](runs/label_scale_diagnostic_20261128/published/README.txt)（20 条 Train 轨迹、6 人，未调用模型）：只有 O 的预测与原始分数有较一致的正向排序（ρ=0.62，按人置换双侧 p≈0.10），C、E 较弱，A 接近 0；N 20 条中 18 条为 low，排序无信息。按本批排序重映射只能整体平移等级，不能恢复个体排序。
+
+[三档 Final 对照](runs/three_level_final_check_20261128/published/README.txt)（冻结 6 人 Memory，五档与三档各 12 次 Final，Train 三分位真值，预登记判定）：三档准确率 30.0%，五档合并后 28.3%，均低于始终 medium 的 40.0%；两组 N 均为 12/12 low。结论为仅改档位不能改善，Final 仍保留五档，问题在推理与证据使用。
 
 基于 `c56ec92` 的[小规模教师轨迹采集](runs/teacher_seed_c56ec92_20261127/published/report.json)已保存：3 位 IELTS Train 人物各生成 2 条，共 6 条（5 complete、1 partial），145 次 API 调用、107 次观察。[候选索引](runs/teacher_seed_c56ec92_20261127/published/candidate_index.json)记录旧版标签初筛及待审核状态；归档保留全部原始输出及 5 条完整候选，正式 SFT 接纳为 0。[结果说明](runs/teacher_seed_c56ec92_20261127/published/README.txt)包含恢复方法。该次测试不覆盖后续 `215bc6b` 的整理与 Final-RL 实现。
 
