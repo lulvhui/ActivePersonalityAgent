@@ -121,6 +121,10 @@ Jev 的可替换接口、概率、缓存、费用和原始响应保留。仅显�
 
 [三档 Final 对照](runs/three_level_final_check_20261128/published/README.txt)（冻结 6 人 Memory，五档与三档各 12 次 Final，Train 三分位真值，预登记判定）：三档准确率 30.0%，五档合并后 28.3%，均低于始终 medium 的 40.0%；两组 N 均为 12/12 low。结论为仅改档位不能改善，Final 仍保留五档，问题在推理与证据使用。
 
+[Final 效度检验的自动部分](runs/final_validity_check_20261129/published/README.txt)（同 6 人冻结 Memory，K=4，去证据检验 30 次，共 54 次 API 调用；感知为自动全 keep，仅用于验证，不得导出）：稳定性与去证据两道都通过 7/30 个特质，五特质全通过 0/6。N 的 24 个候选全为 low，去掉其引用记录后 6/6 不变，即 N 的结论不依赖所引证据；C、A 各有 5/6 不变。API 不能固定采样，"changed" 可能含随机变化，"unchanged" 则是不依赖证据的可靠信号。
+
+[感知数据采集](runs/perception_acquisition_20261129/published/README.txt)（`0665451`，感知流程与 `4cdc434` 相同）：10 位无标签随机抽取的 IELTS Train 人物各 1 次 rollout，9 complete、1 partial，244 次 API 调用、173 次观察。GPU 7B Judge 预审 157 条 Memory，标出 20 条不支持，审核项 must/sample/optional 为 29/35/145，待人工审核。
+
 基于 `c56ec92` 的[小规模教师轨迹采集](runs/teacher_seed_c56ec92_20261127/published/report.json)已保存：3 位 IELTS Train 人物各生成 2 条，共 6 条（5 complete、1 partial），145 次 API 调用、107 次观察。[候选索引](runs/teacher_seed_c56ec92_20261127/published/candidate_index.json)记录旧版标签初筛及待审核状态；归档保留全部原始输出及 5 条完整候选，正式 SFT 接纳为 0。[结果说明](runs/teacher_seed_c56ec92_20261127/published/README.txt)包含恢复方法。该次测试不覆盖后续 `215bc6b` 的整理与 Final-RL 实现。
 
 `3b8543d` 的[五样本 API 复测](runs/teacher_pilot5_grounded_20261127/published/report.json)：五条均生成 Final，4 条 complete、183 为 partial；共 135 次 API 调用、104 次观察。[质量审查](runs/teacher_pilot5_grounded_20261127/published/quality_review.json)记录尾段取整越界、文本候选定位及裁剪边界被用于人格推断的问题，尚未批准用于 SFT。[结果说明](runs/teacher_pilot5_grounded_20261127/published/README.txt)包含完整原始输出归档及校验方式。
