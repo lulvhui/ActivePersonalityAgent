@@ -77,7 +77,7 @@ ASR 时间仍是未验证的检索提示，不作为精确媒体对齐真值。M
 Final 是否合理不以单一推导分数判断，而按四层效度检验：
 
 1. 推理成立：不看标签的审核者判断所引用的发现能否支持每个特质的等级（或应为 null）。
-2. 依赖证据：去掉某特质引用的记录后，该特质结论应改变；不变或无引用说明结论来自先验。
+2. 依赖证据：去掉某特质引用的记录后，看该特质的描述依据了什么：转向保留记录中的同类行为、弃权、或等级超出重采样波动均可；仍陈述已删除内容或失去依据说明结论来自先验。
 3. 稳定与区分：多次重采样等级一致，但不同人之间要有差异，单一特质对所有人同档视为没有测量能力。
 4. 外部趋同：与原始人工两两比较的方向一致（人工与 AI 一致率 0.79–0.87 为参照）；推导分数的 Spearman 与基线作补充。
 
@@ -88,8 +88,9 @@ Final 是否合理不以单一推导分数判断，而按四层效度检验：
 1. `curate-prescreen`：规则检查（数值测量、动机推断、缺失通道用语）和可选的本地 Judge 逐条检查。被标记或 Judge 判为不支持的条目必须人工审核，其余按 `--sample-rate` 抽查以校准 Judge；输出 `reviews.json` 与 `review_packet.md`。审核感知数据时不看标签。
 2. 人工在 `reviews.json` 中对每条填写 `action`（keep / edit / drop）、`reviewer`，修改或删除时填写 `reason_code`，修改时 `corrected_text` 保持原 JSON 结构。`curate-check` 校验审核并报告 Judge、规则与人工的一致率。
 3. `curate-final`：在审核后的 Memory 上重新生成 K（≥2）次 Final（本地或 `--api` 教师），生成 `final_packet.md` 与 `final_reviews.json`。审核者不看标签，选出证据使用最合理的一次，并逐特质判定 `supported` / `unsupported`（引用的发现不足以支持该等级、忽略反向发现、或应为 null 时为 unsupported）。
-4. `curate-ablate`：对所选 Final 的每个非 null 特质，去掉其引用的记录后重跑一次 Final（每个有引用的特质一次调用）。等级改变或变为 null 记为 changed；未改变或无引用说明结论不依赖证据。
-5. `curate-export`：导出 `perception.jsonl` 与 `final.jsonl`，全程不读标签。Final 须同时满足：逐特质审核均为 supported；所选等级在至少一半重采样中出现（稳定）；去证据检验全部为 changed 或 null。修改过的目标用学生分词器重新编码并标记。
+4. `curate-ablate`：对所选 Final 的每个非 null 特质，去掉其引用的记录后重跑一次 Final（每个有引用的特质一次调用），并保存删除前后该特质的描述、引用与共享 reasoning。等级不变不能证明不依赖证据（其他记录可能描述同一行为），等级改变也可能是采样随机性，因此以同一 Memory 的 K 次重采样为噪声基线：变为 null 记 `abstained`；出现重采样中没有的等级记 `level_changed`；等级在噪声内且删除后没有引用记 `unsupported`；等级在噪声内且引用了其他保留记录记 `needs_grounding_review`。
+5. `curate-ground`：本地 7B Judge 只看文本，对 `needs_grounding_review` 的特质预判删除后的描述是 `regrounded`（依据保留记录中相同或互补的行为）、`persisted_removed`（仍依赖已删除内容）还是 `unsupported`。人工可在 `grounding` 字段覆盖 Judge 判断。
+6. `curate-export`：导出 `perception.jsonl` 与 `final.jsonl`，全程不读标签。Final 须同时满足：逐特质审核均为 supported；所选等级在至少一半重采样中出现（稳定）；每个特质的去证据结果为 null、`abstained`、`level_changed`，或依据判定为 `regrounded`。导出行记录依据判定来源（`ablation_basis`）。修改过的目标用学生分词器重新编码并标记。
 
 采集顺序：感知数据的审核不依赖标签，可以先扩大采集；Final 先在已有人物上确认上述检验能区分有无证据依赖，再扩大。
 
@@ -100,7 +101,8 @@ python -m amp.cli curate-prescreen --trajectories runs/teacher/trajectories.json
 python -m amp.cli curate-check --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json
 python -m amp.cli curate-final --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --judge-checks runs/curation/judge_checks.json --output runs/curation/final --k 4
 python -m amp.cli curate-ablate --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --output runs/curation/final/ablations.json --api
-python -m amp.cli curate-export --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --ablations runs/curation/final/ablations.json --tokenizer /path/to/student --output runs/sft_data
+python -m amp.cli curate-ground --trajectories runs/teacher/trajectories.json --ablations runs/curation/final/ablations.json --judge-model /path/to/7B --output runs/curation/final/ablations_grounded.json
+python -m amp.cli curate-export --trajectories runs/teacher/trajectories.json --reviews runs/curation/reviews.json --final-candidates runs/curation/final/final_candidates.json --final-reviews runs/curation/final/final_reviews.json --ablations runs/curation/final/ablations_grounded.json --tokenizer /path/to/student --output runs/sft_data
 python -m amp.cli sft --data runs/sft_data/perception.jsonl runs/sft_data/final.jsonl --output runs/sft
 python -m amp.cli rl-final --rollouts runs/student_train/trajectories.json --adapter runs/sft/epoch_1 --judge-model /path/to/7B --output runs/rl_final
 ```
@@ -121,7 +123,7 @@ Jev 的可替换接口、概率、缓存、费用和原始响应保留。仅显�
 
 [三档 Final 对照](runs/three_level_final_check_20261128/published/README.txt)（冻结 6 人 Memory，五档与三档各 12 次 Final，Train 三分位真值，预登记判定）：三档准确率 30.0%，五档合并后 28.3%，均低于始终 medium 的 40.0%；两组 N 均为 12/12 low。结论为仅改档位不能改善，Final 仍保留五档，问题在推理与证据使用。
 
-[Final 效度检验的自动部分](runs/final_validity_check_20261129/published/README.txt)（同 6 人冻结 Memory，K=4，去证据检验 30 次，共 54 次 API 调用；感知为自动全 keep，仅用于验证，不得导出）：稳定性与去证据两道都通过 7/30 个特质，五特质全通过 0/6。N 的 24 个候选全为 low，去掉其引用记录后 6/6 不变，即 N 的结论不依赖所引证据；C、A 各有 5/6 不变。API 不能固定采样，"changed" 可能含随机变化，"unchanged" 则是不依赖证据的可靠信号。
+[Final 效度检验的自动部分](runs/final_validity_check_20261129/published/README.txt)（同 6 人冻结 Memory，K=4，去证据检验 30 次，共 54 次 API 调用；感知为自动全 keep，仅用于验证，不得导出）：稳定性与去证据两道都通过 7/30 个特质，五特质全通过 0/6。N 的 24 个候选全为 low，去掉其引用记录后 6/6 等级不变；C、A 各有 5/6 不变。该版本只比较等级：等级不变也可能来自其他记录的冗余描述，改变也可能是采样随机性，因此已改为比较删除后的描述与依据（见上文第 4、5 步）。
 
 [感知数据采集](runs/perception_acquisition_20261129/published/README.txt)（`0665451`，感知流程与 `4cdc434` 相同）：10 位无标签随机抽取的 IELTS Train 人物各 1 次 rollout，9 complete、1 partial，244 次 API 调用、173 次观察。GPU 7B Judge 预审 157 条 Memory，标出 20 条不支持，审核项 must/sample/optional 为 29/35/145，待人工审核。
 

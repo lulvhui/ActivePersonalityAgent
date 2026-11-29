@@ -189,10 +189,10 @@ class FinalAndExportTests(unittest.TestCase):
             candidate['contextual'] = [dict(trait=t, context_type='reported', context='family', expression='bakes',
                                             citations=['M1']) for t in TRAITS]
 
-    def ablations(self, choices, status='changed'):
+    def ablations(self, choices, status='level_changed', grounding=None, judge=None):
         item = self.resampled[0]
         return [dict(sample_id=item['sample_id'], memory_fingerprint=item['memory_fingerprint'], chosen=choices[0]['chosen'],
-                     traits={t: dict(status=status, level_after=None) for t in TRAITS})]
+                     traits={t: dict(status=status, level_after=None, grounding=grounding, judge_grounding=judge) for t in TRAITS})]
 
     def export(self, choices, ablations=None):
         return curation.export_curated([self.t], self.reviews, self.resampled, choices,
@@ -215,8 +215,10 @@ class FinalAndExportTests(unittest.TestCase):
                  (self.choose(0, verdict=None), None, 'trait_review_missing'),
                  (self.choose(2), None, 'unstable'),  # medium appears once in three
                  (self.choose(0), [], 'ablation_missing'),
-                 (self.choose(0), 'unchanged', 'evidence_insensitive'),
                  (self.choose(0), 'uncited', 'evidence_insensitive'),
+                 (self.choose(0), 'unsupported', 'evidence_insensitive'),
+                 (self.choose(0), 'unavailable', 'evidence_insensitive'),
+                 (self.choose(0), 'needs_grounding_review', 'grounding_review_missing'),
                  (self.choose(0, labels_seen=True), None, 'chosen_with_labels_visible'),
                  (self.choose(None), None, 'no_candidate_chosen')]
         for choices, ablation, reason in cases:
@@ -225,33 +227,85 @@ class FinalAndExportTests(unittest.TestCase):
             self.assertEqual(final, [], reason)
             self.assertEqual(report['dropped'][-1]['reason'], reason)
 
+    def test_grounding_review_decides_unchanged_levels(self):
+        self.stable()
+        for grounding, judge, passed in [('regrounded', None, True), (None, 'regrounded', True),
+                                         ('persisted_removed', 'regrounded', False), (None, 'unsupported', False)]:
+            ablations = self.ablations(self.choose(0), 'needs_grounding_review', grounding, judge)
+            _, final, report = self.export(self.choose(0), ablations)
+            self.assertEqual(len(final), int(passed), (grounding, judge))
+            if passed:
+                self.assertEqual(final[0]['curation']['ablation_basis'], 'human' if grounding else 'judge')
+            else:
+                self.assertEqual(report['dropped'][-1]['reason'], 'evidence_not_regrounded')
+
+    def test_judge_fills_only_traits_needing_grounding_review(self):
+        class Backend:
+            def __init__(self):
+                self.payloads = []
+            def generate(self, messages, kind, step):
+                self.payloads.append(json.loads(messages[-1]['content'][-1]['text']))
+                return dict(verdict='regrounded', reason='M2 describes the same help.'), {}
+        from amp.judge import MultimodalJudge
+        backend = Backend()
+        traits = {t: dict(status='level_changed', grounding=None, judge_grounding=None) for t in TRAITS}
+        traits['A'] = dict(status='needs_grounding_review', grounding=None, judge_grounding=None, level_before='high',
+                           level_after='high', removed_findings={'M1': ['Bakes cakes.']},
+                           after=dict(contextual=[], reasoning='r', citations=['M2'], cited_findings={'M2': ['Helps parents.']}))
+        out = curation.judge_grounding(MultimodalJudge(backend), [dict(sample_id='IELTS:1', traits=traits)])
+        self.assertEqual(len(backend.payloads), 1)
+        self.assertEqual(out[0]['traits']['A']['judge_grounding'], 'regrounded')
+        self.assertIn('Bakes cakes.', json.dumps(backend.payloads[0]))
+        self.assertNotIn('label', json.dumps(backend.payloads[0]).replace('labels', ''))
+        self.assertIsNone(out[0]['traits']['O']['judge_grounding'])
+
     def test_stability_uses_share_of_candidates(self):
         self.stable(('low', 'low', 'medium'))
         stable = curation.stability(self.resampled[0], 0)
         self.assertTrue(all(stable.values()))
         self.assertFalse(any(curation.stability(self.resampled[0], 2).values()))
 
-    def test_ablation_removes_cited_records_per_trait(self):
-        class Sensitive(FinalReader):
-            """High while M1 is in Memory; null once it is removed."""
+    def test_ablation_records_descriptions_against_resampled_levels(self):
+        class Ablated(FinalReader):
+            """With M1: A high citing M1. Without it: A stays high citing M2, O drops to null."""
             def generate(self, messages, kind, step):
                 if kind != 'final':
                     return super().generate(messages, kind, step)
                 self.calls = getattr(self, 'calls', 0)+1
-                memory = json.loads(messages[-1]['content'][-1]['text'])['memory']
-                level = 'high' if 'Says she bakes' in json.dumps(memory) else None
-                obj = {**{t: level for t in TRAITS}, 'reasoning': 'r', 'contextual': []}
+                memory = json.dumps(json.loads(messages[-1]['content'][-1]['text'])['memory'])
+                full = 'Says she bakes' in memory
+                obj = {**{t: 'high' for t in TRAITS}, 'O': 'high' if full else None, 'reasoning': 'after',
+                       'contextual': [] if full else [dict(trait='A', context_type='reported', context='family',
+                                                            expression='helps her parents', citations=['M2'])]}
                 return obj, dict(messages=messages, kind=kind, step=step, text=json.dumps(obj), tokens=[], offline=True)
-        self.stable(('high', 'high', 'high'))
-        self.resampled[0]['candidates'][0]['contextual'] = [dict(trait='A', context_type='reported', context='family',
-                                                                 expression='bakes', citations=['M1'])]
-        reader = Sensitive()
-        agent = ActiveAgent(reader, None, None, CFG)
-        result = curation.ablate_final(agent, self.t, self.resampled[0], 0)
-        self.assertEqual(result['traits']['A'], dict(status='changed', level_after=None, removed=['M1']))
-        self.assertEqual(result['traits']['O']['status'], 'uncited')
-        self.assertEqual(reader.calls, 1)  # only the one cited, non-null trait is re-run
-        self.assertEqual(result['memory_fingerprint'], self.resampled[0]['memory_fingerprint'])
+        item = self.resampled[0]
+        item['memory']['observations'].append(dict(item['memory']['observations'][0], id='M2',
+                                                   content=json.dumps(dict(observations=['Helps her parents.'], candidates=[]))))
+        self.stable(('high', 'high', 'medium'))
+        chosen = item['candidates'][0]
+        chosen['contextual'] = [dict(trait=t, context_type='reported', context='family', expression='bakes', citations=['M1'])
+                                for t in ('O', 'A', 'C')]
+        chosen['contextual'].append(dict(trait='E', context_type='reported', context='family', expression='bakes', citations=['M2']))
+        chosen['final']['N']['level'] = None
+        reader = Ablated()
+        result = curation.ablate_final(ActiveAgent(reader, None, None, CFG), self.t, item, 0)
+        traits = result['traits']
+        self.assertEqual(reader.calls, 4)  # O, C, A, E are cited; N is null
+        self.assertEqual(traits['O']['status'], 'abstained')
+        self.assertEqual(traits['A']['status'], 'needs_grounding_review')
+        self.assertEqual(traits['A']['after']['citations'], ['M2'])
+        self.assertEqual(traits['A']['removed_findings'], {'M1': ['Says she bakes cakes for her parents.']})
+        self.assertEqual(traits['C']['status'], 'unsupported')  # same level, no remaining citation
+        self.assertEqual(traits['N']['status'], 'null')
+        self.assertEqual(traits['A']['resampled_levels'], ['high', 'medium'])
+        self.assertIsNone(traits['A']['grounding'])
+        self.assertEqual(result['memory_fingerprint'], item['memory_fingerprint'])
+
+    def test_level_change_counts_only_outside_resampled_levels(self):
+        self.assertEqual(curation.ablation_status('high', 'medium', ['high', 'medium'], ['M2']), 'needs_grounding_review')
+        self.assertEqual(curation.ablation_status('high', 'low', ['high', 'medium'], []), 'level_changed')
+        self.assertEqual(curation.ablation_status('high', None, ['high'], []), 'abstained')
+        self.assertEqual(curation.ablation_status('high', 'high', ['high'], []), 'unsupported')
 
     def test_edited_perception_target_is_retokenized(self):
         self.stable()

@@ -34,6 +34,22 @@ class MultimodalJudge:
             checks[key]=dict(result,record_fingerprint=digest(record),source_fingerprint=digest(source))
         return checks
 
+    def check_grounding(self,trait,item):
+        """After a trait's cited records were removed and Final re-run: does its description re-ground on the remaining
+        records it cites (same or complementary behavior that supports the level), restate removed content, or lack
+        support? Judges text against text; never sees personality labels."""
+        schema=dict(type='object',properties=dict(verdict=dict(type='string',enum=['regrounded','persisted_removed','unsupported']),
+            reason=dict(type='string')),required=['verdict','reason'],additionalProperties=False)
+        payload=dict(task=f'Trait {trait}. The findings in removed_records were deleted from Memory before this Final was generated. '
+            'Return regrounded if the trait description and level rest on the remaining cited findings; persisted_removed if it '
+            'still relies on content found only in removed_records; unsupported if the remaining cited findings do not support the level.',
+            level=item['level_after'],removed_records=item['removed_findings'],description=item['after']['contextual'],
+            shared_reasoning=item['after']['reasoning'],remaining_cited_records=item['after']['cited_findings'])
+        result,_=self.backend.generate([dict(role='system',content=SYSTEM,output_schema=schema),message(payload)],'judge',0)
+        if result.get('verdict') not in ('regrounded','persisted_removed','unsupported') or not isinstance(result.get('reason'),str):
+            raise ValueError('Judge must return a grounding verdict and reason')
+        return result
+
     def assess_final(self,trajectory,checks):
         """Faithfulness of the Final explanation and citations given the record checks."""
         schema=dict(type='object',properties={k:dict(type='number',minimum=0,maximum=1) for k in ('faithfulness','citation_correctness')},required=['faithfulness','citation_correctness'],additionalProperties=False)

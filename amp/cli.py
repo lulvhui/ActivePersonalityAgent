@@ -31,6 +31,17 @@ def curate(args, cfg):
         priorities = {k: sum(r["priority"] == k for r in reviews) for k in ("must", "sample", "optional")}
         print(json.dumps(dict(items=len(reviews), excluded=len(excluded), **priorities, judge=bool(checks)), indent=2))
         return
+    if args.command == "curate-ground":
+        from .backend import QwenBackend
+        from .judge import MultimodalJudge
+        if Path(args.judge_model).resolve() == Path(cfg["model"]).resolve():
+            raise ValueError("Judge must use a checkpoint different from the student")
+        if Path(args.output).exists():
+            raise ValueError("Refusing to overwrite existing grounding verdicts; use a fresh output path")
+        result = curation.judge_grounding(MultimodalJudge(QwenBackend(args.judge_model, cfg["max_new_tokens"], 0)), read_json(args.ablations))
+        write_json(args.output, result)
+        print(f"Judge grounding for {sum(i['status'] == 'needs_grounding_review' for a in result for i in a['traits'].values())} traits: {args.output}")
+        return
     reviews = read_json(args.reviews)
     errors, pending = curation.check_reviews(trajectories, reviews)
     if args.command == "curate-check":
@@ -153,6 +164,11 @@ def main():
         p.add_argument("--base-url")
         p.add_argument("--reasoning-effort", choices=["none", "low", "medium", "xhigh"], default="medium")
         p.add_argument("--allow-external", action="store_true")
+    p = sub.add_parser("curate-ground", help="Local Judge pre-fills grounding verdicts for ablated traits whose level stayed within resampling noise")
+    p.add_argument("--trajectories", required=True)
+    p.add_argument("--ablations", required=True)
+    p.add_argument("--judge-model", required=True, help="Local Qwen2.5-Omni checkpoint that differs from the student")
+    p.add_argument("--output", required=True)
     p = sub.add_parser("curate-export", help="Export reviewed perception rows and validity-gated Final rows for SFT (no labels read)")
     p.add_argument("--trajectories", required=True)
     p.add_argument("--reviews", required=True)
@@ -220,7 +236,7 @@ def main():
         write_json(args.output, result)
         print(json.dumps(result, indent=2))
         return
-    if args.command in ("curate-prescreen", "curate-check", "curate-final", "curate-ablate", "curate-export"):
+    if args.command in ("curate-prescreen", "curate-check", "curate-final", "curate-ablate", "curate-ground", "curate-export"):
         curate(args, cfg)
         return
     if args.command == "rl-final":

@@ -272,30 +272,96 @@ def trait_citations(candidate):
     return cited
 
 
+GROUNDING_VERDICTS = ('regrounded', 'persisted_removed', 'unsupported')
+ABLATION_PASS = ('null', 'abstained', 'level_changed')
+
+
+def ablation_status(level_before, level_after, resampled_levels, citations_after):
+    """Outcome of re-running Final without a trait's cited records, against the resampling noise on full Memory.
+
+    abstained: null after removal; level_changed: a level no full-Memory resample produced; unsupported: the
+    level stays within resampling noise with no remaining citation; needs_grounding_review: the level stays within
+    noise and the description cites remaining records, so whether it re-grounds on them must be judged.
+    """
+    if level_after is None:
+        return 'abstained'
+    if level_after not in resampled_levels:
+        return 'level_changed'
+    if not citations_after:
+        return 'unsupported'
+    return 'needs_grounding_review'
+
+
+def findings(record):
+    text = decode_observation(record['content'])['observations']
+    return [line for line in text.split('\n') if line.strip()]
+
+
 def ablate_final(agent, trajectory, resampled, chosen):
     """Evidence reliance: for each non-null trait, re-run Final without that trait's cited records.
 
-    changed: the level moves or becomes null; unchanged: the conclusion did not depend on its cited evidence;
-    uncited: no saved record was cited for it, so reliance cannot be shown. One Final call per cited trait.
-    Run greedily where possible: a sampled re-run can change by chance, and the stability check bounds that only partly.
+    A same level is not proof of ignoring evidence (other records may describe the same behavior) and a changed
+    level may be sampling noise, so the level is compared with all resampled levels, and the description after
+    removal (its contextual items, citations and shared reasoning) is kept for a grounding review: does it re-ground
+    on remaining records, or restate removed content? Uncited: reliance cannot be shown. One call per cited trait.
+    Run greedily where possible.
     """
     candidate = resampled['candidates'][chosen]
     perception_end, question = final_inputs(trajectory)
+    records = memory_records(resampled['memory'])
     traits = {}
     for t, refs in trait_citations(candidate).items():
         level = candidate['final'][t]['level']
+        levels = list(dict.fromkeys(c['final'][t]['level'] for c in resampled['candidates']))
+        base = dict(level_before=level, resampled_levels=levels, removed=refs, grounding=None, judge_grounding=None,
+                    before=dict(contextual=[c for c in candidate['contextual'] if c['trait'] == t], reasoning=candidate['final_explanation']))
         if level is None:
-            traits[t] = dict(status='null', level_after=None, removed=[])
+            traits[t] = dict(base, status='null', level_after=None)
             continue
         if not refs:
-            traits[t] = dict(status='uncited', level_after=None, removed=[])
+            traits[t] = dict(base, status='uncited', level_after=None)
             continue
         memory = deepcopy(resampled['memory'])
         memory['observations'] = [r for r in memory['observations'] if r['id'] not in refs]
         result = agent.final_stage(memory, trajectory['observations'], question, perception_end, trajectory['score'], len(trajectory['steps']))
-        after = result['final'][t]['level'] if result['final_status'] == 'generated' else level
-        traits[t] = dict(status='changed' if after != level else 'unchanged', level_after=after, removed=refs)
+        after_items = [c for c in result['contextual'] if c['trait'] == t]
+        citations = list(dict.fromkeys(ref for c in after_items for ref in c['citations']))
+        base.update(removed_findings={ref: findings(records[ref]) for ref in refs},
+                    after=dict(contextual=after_items, reasoning=result['final_explanation'], citations=citations,
+                               cited_findings={ref: findings(records[ref]) for ref in citations if ref in records}))
+        if result['final_status'] != 'generated':
+            traits[t] = dict(base, status='unavailable', level_after=None)
+            continue
+        after = result['final'][t]['level']
+        traits[t] = dict(base, status=ablation_status(level, after, levels, citations), level_after=after)
     return dict(sample_id=resampled['sample_id'], memory_fingerprint=resampled['memory_fingerprint'], chosen=chosen, traits=traits)
+
+
+def judge_grounding(judge, ablations):
+    """Fill judge_grounding (with its reason) for traits that need a grounding review; human grounding stays separate."""
+    result = deepcopy(ablations)
+    for ablation in result:
+        for t in TRAITS:
+            item = ablation['traits'][t]
+            if item['status'] == 'needs_grounding_review':
+                verdict = judge.check_grounding(t, item)
+                item.update(judge_grounding=verdict['verdict'], judge_reason=verdict['reason'])
+    return result
+
+
+def ablation_verdict(ablation):
+    """(reason or None, basis) for the evidence-reliance gate. A human grounding verdict overrides the Judge's."""
+    statuses = [ablation['traits'][t]['status'] for t in TRAITS]
+    if any(s not in ABLATION_PASS+('needs_grounding_review',) for s in statuses):
+        return 'evidence_insensitive', None
+    review = [ablation['traits'][t] for t in TRAITS if ablation['traits'][t]['status'] == 'needs_grounding_review']
+    verdicts = [(r.get('grounding'), 'human') if r.get('grounding') else (r.get('judge_grounding'), 'judge') for r in review]
+    if any(v is None for v, _ in verdicts):
+        return 'grounding_review_missing', None
+    if any(v != 'regrounded' for v, _ in verdicts):
+        return 'evidence_not_regrounded', None
+    bases = {b for _, b in verdicts}
+    return None, 'automatic' if not bases else 'judge' if 'judge' in bases else 'human'
 
 
 def final_gate(item, choice, ablation):
@@ -320,9 +386,7 @@ def final_gate(item, choice, ablation):
         return 'unstable'
     if ablation is None or ablation['memory_fingerprint'] != item['memory_fingerprint'] or ablation['chosen'] != choice['chosen']:
         return 'ablation_missing'
-    if any(ablation['traits'][t]['status'] not in ('changed', 'null') for t in TRAITS):
-        return 'evidence_insensitive'
-    return None
+    return ablation_verdict(ablation)[0]
 
 
 def export_curated(trajectories, reviews, resampled, final_reviews, ablations, tokenizer):
@@ -361,13 +425,16 @@ def export_curated(trajectories, reviews, resampled, final_reviews, ablations, t
             dropped.append(dict(key=f'{sample_id}#final', reason=reason))
             continue
         candidate = item['candidates'][choice['chosen']]
-        final_rows.append(row(candidate['decision'], candidate['decision']['text'], sample_id, False, 'human_choice_validity_gated', f'{sample_id}#final'))
+        final_row = row(candidate['decision'], candidate['decision']['text'], sample_id, False, 'human_choice_validity_gated', f'{sample_id}#final')
+        final_row['curation']['ablation_basis'] = ablation_verdict(ablation_by_id[sample_id])[1]
+        final_rows.append(final_row)
     report = dict(perception_rows=len(perception), final_rows=len(final_rows),
                   perception_by_basis=dict(Counter(r['curation']['basis'] for r in perception)),
                   final_dropped=dict(Counter(d['reason'] for d in dropped if d['key'].endswith('#final'))),
                   dropped=dropped, agreement=agreement(reviews),
                   note='labels never enter curation: perception rows are source-reviewed; Final rows need per-trait support review, '
-                       'stability across resamples and sensitivity to removing cited evidence.')
+                       'stability across resamples, and after removing cited evidence an abstention, a level outside resampling '
+                       'noise, or a description re-grounded on remaining records.')
     return perception, final_rows, report
 
 
