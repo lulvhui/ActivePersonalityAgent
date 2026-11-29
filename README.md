@@ -125,6 +125,8 @@ Jev 的可替换接口、概率、缓存、费用和原始响应保留。仅显�
 
 [Final 效度检验的自动部分](runs/final_validity_check_20261129/published/README.txt)（同 6 人冻结 Memory，K=4，去证据检验 30 次，共 54 次 API 调用；感知为自动全 keep，仅用于验证，不得导出）：稳定性与去证据两道都通过 7/30 个特质，五特质全通过 0/6。N 的 24 个候选全为 low，去掉其引用记录后 6/6 等级不变；C、A 各有 5/6 不变。该版本只比较等级：等级不变也可能来自其他记录的冗余描述，改变也可能是采样随机性，因此已改为比较删除后的描述与依据（见上文第 4、5 步）。
 
+[按新判定重评](runs/final_validity_recheck_20261129/published/README.txt)（离线回放上述 30 次响应，30/30 一致）：2 个 level_changed、1 个 abstained，27 个需依据判定；7B Judge 对 27 个全部判 regrounded，自动层面完整 Final 由 0/6 变为 6/6，但 Judge 未显示区分能力，需人工校准。N 删除引用后转而依据其他记录中"无可见紧张、姿态平稳"等描述：有冗余依据，但属于"未出现某种行为"的弱证据，应由第 1 层审核判定。
+
 [感知数据采集](runs/perception_acquisition_20261129/published/README.txt)（`0665451`，感知流程与 `4cdc434` 相同）：10 位无标签随机抽取的 IELTS Train 人物各 1 次 rollout，9 complete、1 partial，244 次 API 调用、173 次观察。GPU 7B Judge 预审 157 条 Memory，标出 20 条不支持，审核项 must/sample/optional 为 29/35/145，待人工审核。
 
 基于 `c56ec92` 的[小规模教师轨迹采集](runs/teacher_seed_c56ec92_20261127/published/report.json)已保存：3 位 IELTS Train 人物各生成 2 条，共 6 条（5 complete、1 partial），145 次 API 调用、107 次观察。[候选索引](runs/teacher_seed_c56ec92_20261127/published/candidate_index.json)记录旧版标签初筛及待审核状态；归档保留全部原始输出及 5 条完整候选，正式 SFT 接纳为 0。[结果说明](runs/teacher_seed_c56ec92_20261127/published/README.txt)包含恢复方法。该次测试不覆盖后续 `215bc6b` 的整理与 Final-RL 实现。
