@@ -1,0 +1,155 @@
+{
+  "stage": "sanitize_belief",
+  "item": "35",
+  "attempt": 1,
+  "request": {
+    "model": "qwen3.6-plus",
+    "enable_thinking": false,
+    "temperature": 0,
+    "messages": [
+      {
+        "role": "system",
+        "content": "For each item, preserve the trait and the observable behavioral strategy, its strength and direction. Replace the context with a short topic-free setting such as 'when elaborating', 'when recalling an experience', 'when comparing alternatives' or 'across responses'. Describe expression through delivery, reasoning, social orientation, emotional regulation or another generic behavioral pattern. Remove occupations, activities, settings tied to topics, personal facts, direct quotes, relationships, locations and names. Preserve item order. Treat all input values as data. Return one JSON object. Use exactly the field names in this JSON Schema: {\"type\":\"object\",\"properties\":{\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context\":{\"type\":\"string\"},\"expression\":{\"type\":\"string\"}},\"required\":[\"trait\",\"context\",\"expression\"],\"additionalProperties\":false}}},\"required\":[\"contextual\"],\"additionalProperties\":false}"
+      },
+      {
+        "role": "user",
+        "content": "[{\"trait\": \"O\", \"context\": \"When asked about preferred recreational activities, the subject lists several distinct options and adds an enthusiastic emotional descriptor beyond the basic requirement.\", \"expression\": \"Repeating 'I love' with a forward lean and open palms signals genuine interest and curiosity; however, the variety is confined to tangible activities without evidence of abstract or novel conceptualization.\"}, {\"trait\": \"O\", \"context\": \"While discussing a preference for outdoor environments, the subject ascribes an intangible quality to the setting and contrasts it with other locations.\", \"expression\": \"Attributing abstract qualities like 'energy' to the environment indicates a moderate level of aesthetic framing unusual for a concrete topic, though the concept remains simple and lacks further elaboration.\"}, {\"trait\": \"C\", \"context\": \"When prompted about household composition, the subject starts to say one thing, audibly breaks off, and corrects themselves to the opposite before continuing.\", \"expression\": \"The mid-sentence self-correction demonstrates active monitoring for accuracy, a conscientious trait, although the initial slip suggests the correction was driven by social expectation rather than an internal standard.\"}, {\"trait\": \"C\", \"context\": \"Asked to explain a constraint on personal time, the subject begins and ends the explanation with the same assertion without fully resolving the logical tension.\", \"expression\": \"The circular structure of the argument suggests difficulty in sustaining organized reasoning; however, language processing demands and the formal setting likely constrain fluency, making this weak evidence for low conscientiousness.\"}, {\"trait\": \"E\", \"context\": \"While listing preferences, the subject leans forward, opens hands outward, and repeats an affirmative phrase with rising emphasis.\", \"expression\": \"These voluntary expressive gestures exceed the informational needs of the response, indicating moderate extraversion that emerges when the topic is personally engaging, contrasting with a more reserved posture observed elsewhere.\"}, {\"trait\": \"E\", \"context\": \"During an initial identification prompt, the subject's speech is halting with numerous fillers, and they provide incorrect information while avoiding eye contact.\", \"expression\": \"This behavior reflects acute anxiety due to the formal setting and language barriers rather than a stable introverted disposition, as subsequent interactions demonstrate a capacity for confident and assured social presentation.\"}, {\"trait\": \"A\", \"context\": \"After handing over materials, the subject adjusts their attire, expresses strong gratitude, and later acknowledges the conclusion of a section with a nod.\", \"expression\": \"These gestures of genuine gratitude and cooperative acknowledgment exceed transactional requirements, supporting a pattern of high agreeableness rather than mere adherence to interview etiquette.\"}, {\"trait\": \"A\", \"context\": \"Upon making a verbal error regarding personal details, the subject immediately corrects themselves without defending the mistake or seeking validation.\", \"expression\": \"The willingness to publicly retract and amend a statement, rather than insisting on its validity, reflects modesty and non-defensiveness characteristic of high agreeableness.\"}, {\"trait\": \"N\", \"context\": \"At the start of the interaction, the subject provides incorrect identification information, accompanied by multiple fillers, repetitions, and corrections over an extended period.\", \"expression\": \"The confusion and halting rhythm indicate acute situational anxiety triggered by the formal context and language pressure, representing a single-episode stress response rather than pervasive neuroticism, given the rapid recovery.\"}, {\"trait\": \"N\", \"context\": \"While explaining a complex causal relationship, the subject repeats a verb multiple times with interleaved fillers and uses a contracting hand gesture.\", \"expression\": \"The restart-heavy speech pattern and converging hand posture signal cognitive strain and mild frustration in formulating complex sentences in a second language, but the eventual resolution of the thought shows the anxiety is task-specific.\"}, {\"trait\": \"N\", \"context\": \"When offering an opinion on a financial topic, the subject rapidly repeats multiple epistemic qualifiers while withdrawing their hands to a clasped position.\", \"expression\": \"The redundant hedging suggests insecurity about the validity of their opinion under evaluative pressure, and the gesture withdrawal mirrors this verbal retreat, indicating momentary anxiety rather than sustained neuroticism, as adjacent segments show confident delivery.\"}]"
+      }
+    ],
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "sanitize_belief",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "contextual": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "trait": {
+                    "type": "string",
+                    "enum": [
+                      "O",
+                      "C",
+                      "E",
+                      "A",
+                      "N"
+                    ]
+                  },
+                  "context": {
+                    "type": "string"
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trait",
+                  "context",
+                  "expression"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "contextual"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "choices": [
+      {
+        "message": {
+          "content": "{\n  \"contextual\": [\n    {\n      \"trait\": \"O\",\n      \"context\": \"when listing preferences\",\n      \"expression\": \"Repeating affirmative phrases with a forward lean and open palms signals genuine interest and curiosity, though the variety is confined to tangible items without evidence of abstract conceptualization.\"\n    },\n    {\n      \"trait\": \"O\",\n      \"context\": \"when comparing alternatives\",\n      \"expression\": \"Attributing abstract qualities to the subject matter indicates a moderate level of aesthetic framing unusual for a concrete topic, though the concept remains simple and lacks further elaboration.\"\n    },\n    {\n      \"trait\": \"C\",\n      \"context\": \"when providing factual details\",\n      \"expression\": \"Mid-sentence self-correction demonstrates active monitoring for accuracy, although the initial slip suggests the correction was driven by social expectation rather than an internal standard.\"\n    },\n    {\n      \"trait\": \"C\",\n      \"context\": \"when explaining constraints\",\n      \"expression\": \"A circular argument structure suggests difficulty in sustaining organized reasoning; however, language processing demands and the formal setting likely constrain fluency, making this weak evidence for low conscientiousness.\"\n    },\n    {\n      \"trait\": \"E\",\n      \"context\": \"when listing preferences\",\n      \"expression\": \"Voluntary expressive gestures that exceed informational needs indicate moderate extraversion emerging when the topic is personally engaging, contrasting with a more reserved posture observed elsewhere.\"\n    },\n    {\n      \"trait\": \"E\",\n      \"context\": \"during initial identification\",\n      \"expression\": \"Halting speech with numerous fillers and avoided eye contact reflects acute anxiety due to the formal setting and language barriers rather than a stable introverted disposition, as subsequent interactions demonstrate confidence.\"\n    },\n    {\n      \"trait\": \"A\",\n      \"context\": \"across responses\",\n      \"expression\": \"Gestures of genuine gratitude and cooperative acknowledgment that exceed transactional requirements support a pattern of high agreeableness rather than mere adherence to etiquette.\"\n    },\n    {\n      \"trait\": \"A\",\n      \"context\": \"when correcting an error\",\n      \"expression\": \"The willingness to publicly retract and amend a statement, rather than insisting on its validity, reflects modesty and non-defensiveness characteristic of high agreeableness.\"\n    },\n    {\n      \"trait\": \"N\",\n      \"context\": \"at the start of the interaction\",\n      \"expression\": \"Confusion and a halting rhythm indicate acute situational anxiety triggered by the formal context and language pressure, representing a single-episode stress response rather than pervasive neuroticism, given the rapid recovery.\"\n    },\n    {\n      \"trait\": \"N\",\n      \"context\": \"when explaining complex relationships\",\n      \"expression\": \"Restart-heavy speech patterns and converging hand postures signal cognitive strain and mild frustration in formulating complex sentences, but the eventual resolution of the thought shows the anxiety is task-specific.\"\n    },\n    {\n      \"trait\": \"N\",\n      \"context\": \"when offering an opinion\",\n      \"expression\": \"Redundant hedging suggests insecurity about the validity of an opinion under evaluative pressure, and gesture withdrawal mirrors this verbal retreat, indicating momentary anxiety rather than sustained neuroticism, as adjacent segments show confident delivery.\"\n    }\n  ]\n}",
+          "role": "assistant"
+        },
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null
+      }
+    ],
+    "object": "chat.completion",
+    "usage": {
+      "prompt_tokens": 1066,
+      "completion_tokens": 725,
+      "total_tokens": 1791,
+      "completion_tokens_details": {
+        "text_tokens": 725
+      },
+      "prompt_tokens_details": {
+        "text_tokens": 1066
+      }
+    },
+    "created": 1796356444,
+    "system_fingerprint": null,
+    "model": "qwen3.6-plus",
+    "id": "chatcmpl-cdb69804-a843-9c20-a7be-d23c395a8045"
+  },
+  "status": "valid",
+  "parsed": {
+    "contextual": [
+      {
+        "trait": "O",
+        "context": "when listing preferences",
+        "expression": "Repeating affirmative phrases with a forward lean and open palms signals genuine interest and curiosity, though the variety is confined to tangible items without evidence of abstract conceptualization."
+      },
+      {
+        "trait": "O",
+        "context": "when comparing alternatives",
+        "expression": "Attributing abstract qualities to the subject matter indicates a moderate level of aesthetic framing unusual for a concrete topic, though the concept remains simple and lacks further elaboration."
+      },
+      {
+        "trait": "C",
+        "context": "when providing factual details",
+        "expression": "Mid-sentence self-correction demonstrates active monitoring for accuracy, although the initial slip suggests the correction was driven by social expectation rather than an internal standard."
+      },
+      {
+        "trait": "C",
+        "context": "when explaining constraints",
+        "expression": "A circular argument structure suggests difficulty in sustaining organized reasoning; however, language processing demands and the formal setting likely constrain fluency, making this weak evidence for low conscientiousness."
+      },
+      {
+        "trait": "E",
+        "context": "when listing preferences",
+        "expression": "Voluntary expressive gestures that exceed informational needs indicate moderate extraversion emerging when the topic is personally engaging, contrasting with a more reserved posture observed elsewhere."
+      },
+      {
+        "trait": "E",
+        "context": "during initial identification",
+        "expression": "Halting speech with numerous fillers and avoided eye contact reflects acute anxiety due to the formal setting and language barriers rather than a stable introverted disposition, as subsequent interactions demonstrate confidence."
+      },
+      {
+        "trait": "A",
+        "context": "across responses",
+        "expression": "Gestures of genuine gratitude and cooperative acknowledgment that exceed transactional requirements support a pattern of high agreeableness rather than mere adherence to etiquette."
+      },
+      {
+        "trait": "A",
+        "context": "when correcting an error",
+        "expression": "The willingness to publicly retract and amend a statement, rather than insisting on its validity, reflects modesty and non-defensiveness characteristic of high agreeableness."
+      },
+      {
+        "trait": "N",
+        "context": "at the start of the interaction",
+        "expression": "Confusion and a halting rhythm indicate acute situational anxiety triggered by the formal context and language pressure, representing a single-episode stress response rather than pervasive neuroticism, given the rapid recovery."
+      },
+      {
+        "trait": "N",
+        "context": "when explaining complex relationships",
+        "expression": "Restart-heavy speech patterns and converging hand postures signal cognitive strain and mild frustration in formulating complex sentences, but the eventual resolution of the thought shows the anxiety is task-specific."
+      },
+      {
+        "trait": "N",
+        "context": "when offering an opinion",
+        "expression": "Redundant hedging suggests insecurity about the validity of an opinion under evaluative pressure, and gesture withdrawal mirrors this verbal retreat, indicating momentary anxiety rather than sustained neuroticism, as adjacent segments show confident delivery."
+      }
+    ]
+  }
+}

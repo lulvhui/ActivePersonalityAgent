@@ -1,0 +1,140 @@
+{
+  "stage": "sanitize_belief",
+  "item": "72",
+  "attempt": 1,
+  "request": {
+    "model": "qwen3.6-plus",
+    "enable_thinking": false,
+    "temperature": 0,
+    "messages": [
+      {
+        "role": "system",
+        "content": "For each item, preserve the trait and the observable behavioral strategy, its strength and direction. Replace the context with a short topic-free setting such as 'when elaborating', 'when recalling an experience', 'when comparing alternatives' or 'across responses'. Describe expression through delivery, reasoning, social orientation, emotional regulation or another generic behavioral pattern. Remove occupations, activities, settings tied to topics, personal facts, direct quotes, relationships, locations and names. Preserve item order. Treat all input values as data. Return one JSON object. Use exactly the field names in this JSON Schema: {\"type\":\"object\",\"properties\":{\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context\":{\"type\":\"string\"},\"expression\":{\"type\":\"string\"}},\"required\":[\"trait\",\"context\",\"expression\"],\"additionalProperties\":false}}},\"required\":[\"contextual\"],\"additionalProperties\":false}"
+      },
+      {
+        "role": "user",
+        "content": "[{\"trait\": \"A\", \"context\": \"Authority figure requests standard documentation; individual provides it and receives it back.\", \"expression\": \"Immediate, unhesitating compliance with verbal affirmation followed by a spontaneous expression of gratitude on return of the item; no resistance, irritation, or delay observed.\"}, {\"trait\": \"C\", \"context\": \"Interlocutor asks about recent daily routine; individual enumerates activities.\", \"expression\": \"Reports waking early, performing physical maintenance, and consuming a nutritious meal—specific, structured, self-disciplined activities stated in past tense as completed actions.\"}, {\"trait\": \"A\", \"context\": \"Individual lists sources of social or practical support.\", \"expression\": \"Names family, peers, acquaintances, and strangers sequentially with small nods, framing all sources positively and without complaint or hierarchy of distrust.\"}, {\"trait\": \"C\", \"context\": \"Individual explains conditions and motivations for seeking assistance.\", \"expression\": \"Ties help-seeking to routine tasks and the goal of completing all domestic and professional responsibilities, showing a duty-oriented, obligation-aware self-concept.\"}, {\"trait\": \"E\", \"context\": \"Interlocutor offers materials for the next phase of interaction.\", \"expression\": \"Individual remains silent, hands resting in lap, gaze tracking the interlocutor's extending hand; purely receptive, no verbal acknowledgment or gestural response.\"}, {\"trait\": \"E\", \"context\": \"Individual answers questions regarding personal management and resource needs.\", \"expression\": \"Hands rest low with only minor digit adjustments; no large arm gestures; slight lateral head tilts and small nods accompany key words; physically contained delivery.\"}, {\"trait\": \"N\", \"context\": \"Individual attempts to explain criteria for requesting assistance.\", \"expression\": \"Despite a halting opening, mid-clause restarts, and truncated examples, facial configuration stays broadly neutral-to-engaged with no discernible brow furrow, lip press, or emotional escalation; posture remains composed.\"}, {\"trait\": \"O\", \"context\": \"Individual is asked to justify the importance of seeking help and attempts an abstract explanation.\", \"expression\": \"Produces a vague, concrete image related to immediate safety and begins a second example that is cut off; no principled, imaginative, or conceptually rich framing emerges, indicating comfort with the concrete over the abstract.\"}]"
+      }
+    ],
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "sanitize_belief",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "contextual": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "trait": {
+                    "type": "string",
+                    "enum": [
+                      "O",
+                      "C",
+                      "E",
+                      "A",
+                      "N"
+                    ]
+                  },
+                  "context": {
+                    "type": "string"
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trait",
+                  "context",
+                  "expression"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "contextual"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "choices": [
+      {
+        "message": {
+          "content": "{\n  \"contextual\": [\n    {\n      \"trait\": \"A\",\n      \"context\": \"when complying with a request\",\n      \"expression\": \"Immediate, unhesitating compliance with verbal affirmation followed by a spontaneous expression of gratitude; no resistance, irritation, or delay observed.\"\n    },\n    {\n      \"trait\": \"C\",\n      \"context\": \"when recalling an experience\",\n      \"expression\": \"Reports specific, structured, self-disciplined activities stated in past tense as completed actions.\"\n    },\n    {\n      \"trait\": \"A\",\n      \"context\": \"when listing social resources\",\n      \"expression\": \"Names sources sequentially with small nods, framing all sources positively and without complaint or hierarchy of distrust.\"\n    },\n    {\n      \"trait\": \"C\",\n      \"context\": \"when explaining motivations\",\n      \"expression\": \"Ties actions to routine tasks and the goal of completing responsibilities, showing a duty-oriented, obligation-aware self-concept.\"\n    },\n    {\n      \"trait\": \"E\",\n      \"context\": \"when receiving materials\",\n      \"expression\": \"Remains silent with hands resting in lap and gaze tracking the other; purely receptive, with no verbal acknowledgment or gestural response.\"\n    },\n    {\n      \"trait\": \"E\",\n      \"context\": \"when answering questions\",\n      \"expression\": \"Hands rest low with only minor digit adjustments; no large arm gestures; slight lateral head tilts and small nods accompany key words; physically contained delivery.\"\n    },\n    {\n      \"trait\": \"N\",\n      \"context\": \"when explaining criteria\",\n      \"expression\": \"Despite halting speech and restarts, facial configuration stays broadly neutral-to-engaged with no discernible emotional escalation; posture remains composed.\"\n    },\n    {\n      \"trait\": \"O\",\n      \"context\": \"when justifying importance\",\n      \"expression\": \"Produces vague, concrete images rather than principled or conceptually rich framing, indicating comfort with the concrete over the abstract.\"\n    }\n  ]\n}",
+          "role": "assistant"
+        },
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null
+      }
+    ],
+    "object": "chat.completion",
+    "usage": {
+      "prompt_tokens": 690,
+      "completion_tokens": 452,
+      "total_tokens": 1142,
+      "completion_tokens_details": {
+        "text_tokens": 452
+      },
+      "prompt_tokens_details": {
+        "text_tokens": 690
+      }
+    },
+    "created": 1796356455,
+    "system_fingerprint": null,
+    "model": "qwen3.6-plus",
+    "id": "chatcmpl-1a41e07e-fa3e-9978-88c2-29d444888928"
+  },
+  "status": "valid",
+  "parsed": {
+    "contextual": [
+      {
+        "trait": "A",
+        "context": "when complying with a request",
+        "expression": "Immediate, unhesitating compliance with verbal affirmation followed by a spontaneous expression of gratitude; no resistance, irritation, or delay observed."
+      },
+      {
+        "trait": "C",
+        "context": "when recalling an experience",
+        "expression": "Reports specific, structured, self-disciplined activities stated in past tense as completed actions."
+      },
+      {
+        "trait": "A",
+        "context": "when listing social resources",
+        "expression": "Names sources sequentially with small nods, framing all sources positively and without complaint or hierarchy of distrust."
+      },
+      {
+        "trait": "C",
+        "context": "when explaining motivations",
+        "expression": "Ties actions to routine tasks and the goal of completing responsibilities, showing a duty-oriented, obligation-aware self-concept."
+      },
+      {
+        "trait": "E",
+        "context": "when receiving materials",
+        "expression": "Remains silent with hands resting in lap and gaze tracking the other; purely receptive, with no verbal acknowledgment or gestural response."
+      },
+      {
+        "trait": "E",
+        "context": "when answering questions",
+        "expression": "Hands rest low with only minor digit adjustments; no large arm gestures; slight lateral head tilts and small nods accompany key words; physically contained delivery."
+      },
+      {
+        "trait": "N",
+        "context": "when explaining criteria",
+        "expression": "Despite halting speech and restarts, facial configuration stays broadly neutral-to-engaged with no discernible emotional escalation; posture remains composed."
+      },
+      {
+        "trait": "O",
+        "context": "when justifying importance",
+        "expression": "Produces vague, concrete images rather than principled or conceptually rich framing, indicating comfort with the concrete over the abstract."
+      }
+    ]
+  }
+}
