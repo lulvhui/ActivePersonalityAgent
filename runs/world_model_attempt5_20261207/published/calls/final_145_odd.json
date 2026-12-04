@@ -1,0 +1,420 @@
+{
+  "stage": "final",
+  "item": "145_odd",
+  "person_id": "145",
+  "fold": "odd",
+  "model": "qwen3.8-omni-flash",
+  "max_tokens": 8192,
+  "reasoning_effort": "medium",
+  "removed_records": [
+    "M1",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14",
+    "M15",
+    "M16",
+    "M2",
+    "M3",
+    "M5",
+    "M6",
+    "M8",
+    "M9"
+  ],
+  "source_memory_size": 16,
+  "retained_memory_size": 2,
+  "request": {
+    "model": "qwen3.8-omni-flash",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Use saved observations to perform the final personality reasoning task.\nReturn one JSON object matching this schema.\nOutput JSON schema: {\"type\":\"object\",\"properties\":{\"O\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"C\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"E\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"A\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"N\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"reasoning\":{\"type\":\"string\",\"minLength\":1},\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context_type\":{\"type\":\"string\",\"enum\":[\"reported\",\"observed\",\"unknown\"]},\"context\":{\"type\":\"string\",\"minLength\":1},\"expression\":{\"type\":\"string\",\"minLength\":1},\"citations\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"string\",\"enum\":[\"M4\",\"M7\"]}}},\"required\":[\"trait\",\"context_type\",\"context\",\"expression\",\"citations\"],\"additionalProperties\":false}}},\"required\":[\"O\",\"C\",\"E\",\"A\",\"N\",\"reasoning\",\"contextual\"],\"additionalProperties\":false} Return one JSON object."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Observation is finished. Return one JSON object, putting O,C,E,A,N class strings or null first, then concise reasoning and contextual expressions. State each conclusion once and finish the JSON. Each contextual item has trait, context_type (reported/observed/unknown), context, expression and citations (saved M IDs). Explain supported situation differences and their relation to the overall judgment, without averaging context directions or claiming personality changed over time. Proposed candidates and goals are plans, not observed facts. M IDs identify reads, not independent behaviors. Assess support from distinct behaviors in context; repeated or complementary reads clarify a behavior rather than multiply independent support. overlapping_media_reads marks shared recording regions only: different behaviors may share a window, and disjoint reads may describe the same event. Keep uncertain event relations unconfirmed and cite the reads used. The interview setting and a second language shape behavior: conduct the setting requires, brevity or plain wording, and the absence of a behavior are weak trait evidence; speech cut off at the edge of a read is not behavior. Weigh what the person chose to say or do, keep opposing evidence, and return null for a trait the observations do not support."
+          },
+          {
+            "type": "text",
+            "text": "{\"perception_end\": {\"reason\": \"candidate_pool_exhausted\", \"observations\": 16, \"pending_candidates\": 0}, \"question\": \"[0.00-38.30s] Tell me about yourself\\n[38.30-76.60s] Tell me about yourself\\n[76.60-100.30s] Why should a company hire you?\\n[100.30-125.77s] Are you reliable? or Can I trust you with responsibilities?\\n[125.77-143.07s] What makes you angry?\\n[143.07-169.63s] Can you give an example of a time when you had to persuade others to adopt your ideas or proposals?\\n[169.63-196.53s] Can you give an example of a time when you had to take the initiative to solve a problem without being asked?\", \"traits\": {\"O\": \"Openness\", \"C\": \"Conscientiousness\", \"E\": \"Extraversion\", \"A\": \"Agreeableness\", \"N\": \"Neuroticism\"}, \"levels\": [\"very_low\", \"low\", \"medium\", \"high\", \"very_high\"], \"memory\": {\"observations\": [{\"id\": \"M4\", \"observation_id\": \"active_3\", \"modality\": \"audio_video\", \"retrieval_window\": [90.0, 98.0], \"content\": \"The interviewee self-reports: 'I have made a project of a to-do list web application with a login page using HTML, CSS, JavaScript and PHP.' This is a first-person account of completed work.\\nThroughout the enumeration of technologies (HTML, CSS, JavaScript, PHP), her gaze remains directed toward the camera/lens; no brief shift away from the lens is visible in the sampled frames.\\nHer mouth movements during the technology list appear uniform in pacing; no obvious pause, elongation, or hesitation is visible in the lip-motion sequence across the 8-second window.\\nNo hand gestures enter the frame at any point during the statement; her arms and hands remain below the visible crop.\\nShe is seated upright in front of a whiteboard bearing geometric triangle designs and partial printed text ('#themaniipalparrot', 'with ease full of life a…'), wearing a yellow-and-black raglan t-shirt.\\nThe audio delivery is continuous and even across the sentence; no marked change in volume or tempo is apparent on the individual technology names relative to the surrounding words.\", \"content_status\": \"structured\"}, {\"id\": \"M7\", \"observation_id\": \"active_6\", \"modality\": \"audio_video\", \"retrieval_window\": [126.0, 142.0], \"content\": \"The interviewee, a young woman in a yellow-and-black raglan shirt seated before a whiteboard bearing the text '#themanipalparrot' and 'with ease, full of life,' delivers a single continuous answer to the prompt 'What makes you angry?' across the full 16-second clip.\\nSelf-report content: she names two grievances—teammates not putting effort into assigned work, and teammates lying—and concludes that working with someone who lies leads to loss of trust.\\nObserved vocal delivery: the speech pace is measured and declarative throughout; no audible acceleration, deceleration, or raised volume is detectable on the words 'lie,' 'lies,' or 'loss of trust' relative to the surrounding phrases.\\nObserved facial behavior at 2 fps: her gaze remains directed forward toward the camera in every sampled frame (0 s through 15 s); no brief gaze aversion, eye-closure beyond normal blink, or head-turn is visible at the moments corresponding to 'lie' (~7–9 s) or 'loss of trust' (~12–15 s).\\nObserved mouth activity: lips open and close in regular speech rhythm across all frames; no sustained jaw-clench, lip-press, or prolonged mouth-hold that would signal a micro-pause is distinguishable at this frame rate.\\nLimitation noted: at 2 frames per second, sub-second micro-pauses (< 0.5 s) or slight changes in perioral muscle tension cannot be resolved; the assessment of 'uniformly flat' delivery rests on the audible prosody and the visible macro-expression rather than on frame-level micro-detail.\\nNo hand gestures, posture shifts, or torso movements are visible within the cropped framing (head and upper shoulders only) across the 16 seconds.\", \"content_status\": \"structured\"}]}}"
+          }
+        ]
+      }
+    ],
+    "modalities": [
+      "text"
+    ],
+    "max_tokens": 8192,
+    "reasoning_effort": "medium",
+    "stream": false,
+    "response_format": {
+      "type": "json_object"
+    }
+  },
+  "transport_log": [
+    "final_responses/145_odd/final_16_1796366685709905452.json"
+  ],
+  "generated": {
+    "final": {
+      "O": {
+        "level": "low",
+        "reasoning": null
+      },
+      "C": {
+        "level": "medium",
+        "reasoning": null
+      },
+      "E": {
+        "level": "low",
+        "reasoning": null
+      },
+      "A": {
+        "level": "medium",
+        "reasoning": null
+      },
+      "N": {
+        "level": "low",
+        "reasoning": null
+      }
+    },
+    "final_explanation": "Across the two reads, the interviewee describes a standard multi-technology web project (M4) in a flat, list-like manner with no elaboration on creative process or curiosity, giving minimal evidence of openness beyond routine coursework. Conscientiousness receives moderate support: she completed a structured deliverable and, in M7, explicitly values effort and reliability in teammates, yet these are stated preferences rather than demonstrated personal organizational behavior under observation. Extraversion is assessed as low because both clips show consistently restrained expressiveness—no gestures, steady forward gaze, uniform pacing—even when recounting her own project or naming anger triggers; however, the interview format and second-language setting require brevity, so the absence of animation is weaker evidence than its presence would be, and the judgment rests on the observed flatness across two distinct topics rather than on silence alone. Agreeableness sits at medium: she names others' failings (laziness, lying) without hostility and frames the consequence as trust loss, showing willingness to set boundaries while keeping tone non-aggressive. Neuroticism is low because the anger discussion in M7 is delivered with measured prosody, no volume spike, no visible tension, and no emotional escalation despite the negatively valenced content, indicating stable affect regulation in the observed moment.",
+    "raw_final": {
+      "O": "low",
+      "C": "medium",
+      "E": "low",
+      "A": "medium",
+      "N": "low",
+      "reasoning": "Across the two reads, the interviewee describes a standard multi-technology web project (M4) in a flat, list-like manner with no elaboration on creative process or curiosity, giving minimal evidence of openness beyond routine coursework. Conscientiousness receives moderate support: she completed a structured deliverable and, in M7, explicitly values effort and reliability in teammates, yet these are stated preferences rather than demonstrated personal organizational behavior under observation. Extraversion is assessed as low because both clips show consistently restrained expressiveness—no gestures, steady forward gaze, uniform pacing—even when recounting her own project or naming anger triggers; however, the interview format and second-language setting require brevity, so the absence of animation is weaker evidence than its presence would be, and the judgment rests on the observed flatness across two distinct topics rather than on silence alone. Agreeableness sits at medium: she names others' failings (laziness, lying) without hostility and frames the consequence as trust loss, showing willingness to set boundaries while keeping tone non-aggressive. Neuroticism is low because the anger discussion in M7 is delivered with measured prosody, no volume spike, no visible tension, and no emotional escalation despite the negatively valenced content, indicating stable affect regulation in the observed moment.",
+      "contextual": [
+        {
+          "trait": "C",
+          "context_type": "reported",
+          "context": "Describing a completed to-do list web application project (M4, 90–98 s)",
+          "expression": "She enumerates specific technologies (HTML, CSS, JavaScript, PHP) and states the project was finished, implying follow-through on a multi-step task.",
+          "citations": [
+            "M4"
+          ]
+        },
+        {
+          "trait": "C",
+          "context_type": "reported",
+          "context": "Answering 'What makes you angry?' (M7, 126–142 s)",
+          "expression": "She cites teammates 'not putting effort into assigned work' as a grievance, revealing a personal standard of reliability and task completion she expects of herself and others.",
+          "citations": [
+            "M7"
+          ]
+        },
+        {
+          "trait": "O",
+          "context_type": "reported",
+          "context": "Project description in M4 (90–98 s)",
+          "expression": "The account is a factual listing of stack components with no mention of exploratory choices, aesthetic considerations, or novelty-seeking; delivery is continuous and even, suggesting routine rather than enthusiastic engagement with new ideas.",
+          "citations": [
+            "M4"
+          ]
+        },
+        {
+          "trait": "E",
+          "context_type": "observed",
+          "context": "Physical and vocal delivery across both M4 and M7 windows",
+          "expression": "No hand gestures enter frame, gaze stays fixed on the lens, mouth pacing is uniform, and volume/tempo remain flat even on emotionally loaded words ('lie,' 'loss of trust'). The restraint is consistent across a neutral topic and a negatively valenced one, supporting low expressiveness rather than attributing it solely to interview formality.",
+          "citations": [
+            "M4",
+            "M7"
+          ]
+        },
+        {
+          "trait": "A",
+          "context_type": "reported",
+          "context": "Naming anger triggers in M7 (126–142 s)",
+          "expression": "She identifies dishonesty and laziness in teammates but frames the consequence impersonally ('leads to loss of trust') rather than issuing a personal attack, indicating moderate willingness to criticize while preserving a non-hostile register.",
+          "citations": [
+            "M7"
+          ]
+        },
+        {
+          "trait": "N",
+          "context_type": "observed",
+          "context": "Vocal and facial behavior while discussing anger in M7 (126–142 s)",
+          "expression": "Speech pace is measured and declarative; no acceleration, raised volume, jaw-clench, or gaze aversion accompanies the words 'lie,' 'lies,' or 'loss of trust.' The negatively valenced content is delivered with stable affect, providing direct observational evidence of low emotional reactivity in this moment.",
+          "citations": [
+            "M7"
+          ]
+        }
+      ]
+    },
+    "final_status": "generated",
+    "final_error": null,
+    "contextual": [
+      {
+        "trait": "C",
+        "context_type": "reported",
+        "context": "Describing a completed to-do list web application project (M4, 90–98 s)",
+        "expression": "She enumerates specific technologies (HTML, CSS, JavaScript, PHP) and states the project was finished, implying follow-through on a multi-step task.",
+        "citations": [
+          "M4"
+        ]
+      },
+      {
+        "trait": "C",
+        "context_type": "reported",
+        "context": "Answering 'What makes you angry?' (M7, 126–142 s)",
+        "expression": "She cites teammates 'not putting effort into assigned work' as a grievance, revealing a personal standard of reliability and task completion she expects of herself and others.",
+        "citations": [
+          "M7"
+        ]
+      },
+      {
+        "trait": "O",
+        "context_type": "reported",
+        "context": "Project description in M4 (90–98 s)",
+        "expression": "The account is a factual listing of stack components with no mention of exploratory choices, aesthetic considerations, or novelty-seeking; delivery is continuous and even, suggesting routine rather than enthusiastic engagement with new ideas.",
+        "citations": [
+          "M4"
+        ]
+      },
+      {
+        "trait": "E",
+        "context_type": "observed",
+        "context": "Physical and vocal delivery across both M4 and M7 windows",
+        "expression": "No hand gestures enter frame, gaze stays fixed on the lens, mouth pacing is uniform, and volume/tempo remain flat even on emotionally loaded words ('lie,' 'loss of trust'). The restraint is consistent across a neutral topic and a negatively valenced one, supporting low expressiveness rather than attributing it solely to interview formality.",
+        "citations": [
+          "M4",
+          "M7"
+        ]
+      },
+      {
+        "trait": "A",
+        "context_type": "reported",
+        "context": "Naming anger triggers in M7 (126–142 s)",
+        "expression": "She identifies dishonesty and laziness in teammates but frames the consequence impersonally ('leads to loss of trust') rather than issuing a personal attack, indicating moderate willingness to criticize while preserving a non-hostile register.",
+        "citations": [
+          "M7"
+        ]
+      },
+      {
+        "trait": "N",
+        "context_type": "observed",
+        "context": "Vocal and facial behavior while discussing anger in M7 (126–142 s)",
+        "expression": "Speech pace is measured and declarative; no acceleration, raised volume, jaw-clench, or gaze aversion accompanies the words 'lie,' 'lies,' or 'loss of trust.' The negatively valenced content is delivered with stable affect, providing direct observational evidence of low emotional reactivity in this moment.",
+        "citations": [
+          "M7"
+        ]
+      }
+    ],
+    "contextual_status": "provided",
+    "contextual_errors": [],
+    "decision": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Use saved observations to perform the final personality reasoning task.\nReturn one JSON object matching this schema.\nOutput JSON schema: {\"type\":\"object\",\"properties\":{\"O\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"C\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"E\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"A\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"N\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"reasoning\":{\"type\":\"string\",\"minLength\":1},\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context_type\":{\"type\":\"string\",\"enum\":[\"reported\",\"observed\",\"unknown\"]},\"context\":{\"type\":\"string\",\"minLength\":1},\"expression\":{\"type\":\"string\",\"minLength\":1},\"citations\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"string\",\"enum\":[\"M4\",\"M7\"]}}},\"required\":[\"trait\",\"context_type\",\"context\",\"expression\",\"citations\"],\"additionalProperties\":false}}},\"required\":[\"O\",\"C\",\"E\",\"A\",\"N\",\"reasoning\",\"contextual\"],\"additionalProperties\":false} Return one JSON object.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "O": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "C": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "E": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "A": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "N": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reasoning": {
+                "type": "string",
+                "minLength": 1
+              },
+              "contextual": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trait": {
+                      "type": "string",
+                      "enum": [
+                        "O",
+                        "C",
+                        "E",
+                        "A",
+                        "N"
+                      ]
+                    },
+                    "context_type": {
+                      "type": "string",
+                      "enum": [
+                        "reported",
+                        "observed",
+                        "unknown"
+                      ]
+                    },
+                    "context": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "expression": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "citations": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "M4",
+                          "M7"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "trait",
+                    "context_type",
+                    "context",
+                    "expression",
+                    "citations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "O",
+              "C",
+              "E",
+              "A",
+              "N",
+              "reasoning",
+              "contextual"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Observation is finished. Return one JSON object, putting O,C,E,A,N class strings or null first, then concise reasoning and contextual expressions. State each conclusion once and finish the JSON. Each contextual item has trait, context_type (reported/observed/unknown), context, expression and citations (saved M IDs). Explain supported situation differences and their relation to the overall judgment, without averaging context directions or claiming personality changed over time. Proposed candidates and goals are plans, not observed facts. M IDs identify reads, not independent behaviors. Assess support from distinct behaviors in context; repeated or complementary reads clarify a behavior rather than multiply independent support. overlapping_media_reads marks shared recording regions only: different behaviors may share a window, and disjoint reads may describe the same event. Keep uncertain event relations unconfirmed and cite the reads used. The interview setting and a second language shape behavior: conduct the setting requires, brevity or plain wording, and the absence of a behavior are weak trait evidence; speech cut off at the edge of a read is not behavior. Weigh what the person chose to say or do, keep opposing evidence, and return null for a trait the observations do not support."
+            },
+            {
+              "type": "text",
+              "text": "{\"perception_end\": {\"reason\": \"candidate_pool_exhausted\", \"observations\": 16, \"pending_candidates\": 0}, \"question\": \"[0.00-38.30s] Tell me about yourself\\n[38.30-76.60s] Tell me about yourself\\n[76.60-100.30s] Why should a company hire you?\\n[100.30-125.77s] Are you reliable? or Can I trust you with responsibilities?\\n[125.77-143.07s] What makes you angry?\\n[143.07-169.63s] Can you give an example of a time when you had to persuade others to adopt your ideas or proposals?\\n[169.63-196.53s] Can you give an example of a time when you had to take the initiative to solve a problem without being asked?\", \"traits\": {\"O\": \"Openness\", \"C\": \"Conscientiousness\", \"E\": \"Extraversion\", \"A\": \"Agreeableness\", \"N\": \"Neuroticism\"}, \"levels\": [\"very_low\", \"low\", \"medium\", \"high\", \"very_high\"], \"memory\": {\"observations\": [{\"id\": \"M4\", \"observation_id\": \"active_3\", \"modality\": \"audio_video\", \"retrieval_window\": [90.0, 98.0], \"content\": \"The interviewee self-reports: 'I have made a project of a to-do list web application with a login page using HTML, CSS, JavaScript and PHP.' This is a first-person account of completed work.\\nThroughout the enumeration of technologies (HTML, CSS, JavaScript, PHP), her gaze remains directed toward the camera/lens; no brief shift away from the lens is visible in the sampled frames.\\nHer mouth movements during the technology list appear uniform in pacing; no obvious pause, elongation, or hesitation is visible in the lip-motion sequence across the 8-second window.\\nNo hand gestures enter the frame at any point during the statement; her arms and hands remain below the visible crop.\\nShe is seated upright in front of a whiteboard bearing geometric triangle designs and partial printed text ('#themaniipalparrot', 'with ease full of life a…'), wearing a yellow-and-black raglan t-shirt.\\nThe audio delivery is continuous and even across the sentence; no marked change in volume or tempo is apparent on the individual technology names relative to the surrounding words.\", \"content_status\": \"structured\"}, {\"id\": \"M7\", \"observation_id\": \"active_6\", \"modality\": \"audio_video\", \"retrieval_window\": [126.0, 142.0], \"content\": \"The interviewee, a young woman in a yellow-and-black raglan shirt seated before a whiteboard bearing the text '#themanipalparrot' and 'with ease, full of life,' delivers a single continuous answer to the prompt 'What makes you angry?' across the full 16-second clip.\\nSelf-report content: she names two grievances—teammates not putting effort into assigned work, and teammates lying—and concludes that working with someone who lies leads to loss of trust.\\nObserved vocal delivery: the speech pace is measured and declarative throughout; no audible acceleration, deceleration, or raised volume is detectable on the words 'lie,' 'lies,' or 'loss of trust' relative to the surrounding phrases.\\nObserved facial behavior at 2 fps: her gaze remains directed forward toward the camera in every sampled frame (0 s through 15 s); no brief gaze aversion, eye-closure beyond normal blink, or head-turn is visible at the moments corresponding to 'lie' (~7–9 s) or 'loss of trust' (~12–15 s).\\nObserved mouth activity: lips open and close in regular speech rhythm across all frames; no sustained jaw-clench, lip-press, or prolonged mouth-hold that would signal a micro-pause is distinguishable at this frame rate.\\nLimitation noted: at 2 frames per second, sub-second micro-pauses (< 0.5 s) or slight changes in perioral muscle tension cannot be resolved; the assessment of 'uniformly flat' delivery rests on the audible prosody and the visible macro-expression rather than on frame-level micro-detail.\\nNo hand gestures, posture shifts, or torso movements are visible within the cropped framing (head and upper shoulders only) across the 16 seconds.\", \"content_status\": \"structured\"}]}}"
+            }
+          ]
+        }
+      ],
+      "tokens": [],
+      "text": "{\n  \"O\": \"low\",\n  \"C\": \"medium\",\n  \"E\": \"low\",\n  \"A\": \"medium\",\n  \"N\": \"low\",\n  \"reasoning\": \"Across the two reads, the interviewee describes a standard multi-technology web project (M4) in a flat, list-like manner with no elaboration on creative process or curiosity, giving minimal evidence of openness beyond routine coursework. Conscientiousness receives moderate support: she completed a structured deliverable and, in M7, explicitly values effort and reliability in teammates, yet these are stated preferences rather than demonstrated personal organizational behavior under observation. Extraversion is assessed as low because both clips show consistently restrained expressiveness—no gestures, steady forward gaze, uniform pacing—even when recounting her own project or naming anger triggers; however, the interview format and second-language setting require brevity, so the absence of animation is weaker evidence than its presence would be, and the judgment rests on the observed flatness across two distinct topics rather than on silence alone. Agreeableness sits at medium: she names others' failings (laziness, lying) without hostility and frames the consequence as trust loss, showing willingness to set boundaries while keeping tone non-aggressive. Neuroticism is low because the anger discussion in M7 is delivered with measured prosody, no volume spike, no visible tension, and no emotional escalation despite the negatively valenced content, indicating stable affect regulation in the observed moment.\",\n  \"contextual\": [\n    {\n      \"trait\": \"C\",\n      \"context_type\": \"reported\",\n      \"context\": \"Describing a completed to-do list web application project (M4, 90–98 s)\",\n      \"expression\": \"She enumerates specific technologies (HTML, CSS, JavaScript, PHP) and states the project was finished, implying follow-through on a multi-step task.\",\n      \"citations\": [\"M4\"]\n    },\n    {\n      \"trait\": \"C\",\n      \"context_type\": \"reported\",\n      \"context\": \"Answering 'What makes you angry?' (M7, 126–142 s)\",\n      \"expression\": \"She cites teammates 'not putting effort into assigned work' as a grievance, revealing a personal standard of reliability and task completion she expects of herself and others.\",\n      \"citations\": [\"M7\"]\n    },\n    {\n      \"trait\": \"O\",\n      \"context_type\": \"reported\",\n      \"context\": \"Project description in M4 (90–98 s)\",\n      \"expression\": \"The account is a factual listing of stack components with no mention of exploratory choices, aesthetic considerations, or novelty-seeking; delivery is continuous and even, suggesting routine rather than enthusiastic engagement with new ideas.\",\n      \"citations\": [\"M4\"]\n    },\n    {\n      \"trait\": \"E\",\n      \"context_type\": \"observed\",\n      \"context\": \"Physical and vocal delivery across both M4 and M7 windows\",\n      \"expression\": \"No hand gestures enter frame, gaze stays fixed on the lens, mouth pacing is uniform, and volume/tempo remain flat even on emotionally loaded words ('lie,' 'loss of trust'). The restraint is consistent across a neutral topic and a negatively valenced one, supporting low expressiveness rather than attributing it solely to interview formality.\",\n      \"citations\": [\"M4\", \"M7\"]\n    },\n    {\n      \"trait\": \"A\",\n      \"context_type\": \"reported\",\n      \"context\": \"Naming anger triggers in M7 (126–142 s)\",\n      \"expression\": \"She identifies dishonesty and laziness in teammates but frames the consequence impersonally ('leads to loss of trust') rather than issuing a personal attack, indicating moderate willingness to criticize while preserving a non-hostile register.\",\n      \"citations\": [\"M7\"]\n    },\n    {\n      \"trait\": \"N\",\n      \"context_type\": \"observed\",\n      \"context\": \"Vocal and facial behavior while discussing anger in M7 (126–142 s)\",\n      \"expression\": \"Speech pace is measured and declarative; no acceleration, raised volume, jaw-clench, or gaze aversion accompanies the words 'lie,' 'lies,' or 'loss of trust.' The negatively valenced content is delivered with stable affect, providing direct observational evidence of low emotional reactivity in this moment.\",\n      \"citations\": [\"M7\"]\n    }\n  ]\n}",
+      "kind": "final",
+      "step": 16,
+      "tokenization": "pending_student_tokenizer",
+      "backend": "qwen_api",
+      "model": "qwen3.8-omni-flash",
+      "format_mode": "json_object",
+      "prompt_tokens": 1591,
+      "completion_tokens": 2365,
+      "usage_available": true,
+      "usage": {
+        "completion_tokens": 2365,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1389,
+          "text_tokens": 976
+        },
+        "prompt_tokens": 1591,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 1591
+        },
+        "total_tokens": 3956
+      },
+      "response_id": "chatcmpl-2ecfdc55-f20f-9355-b534-12e03511539e",
+      "finish_reason": "stop",
+      "truncated": false,
+      "contextual_status": "provided",
+      "contextual_errors": []
+    }
+  },
+  "status": "generated"
+}

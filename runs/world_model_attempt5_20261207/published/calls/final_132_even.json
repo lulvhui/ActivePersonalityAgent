@@ -1,0 +1,502 @@
+{
+  "stage": "final",
+  "item": "132_even",
+  "person_id": "132",
+  "fold": "even",
+  "model": "qwen3.8-omni-flash",
+  "max_tokens": 8192,
+  "reasoning_effort": "medium",
+  "removed_records": [
+    "M10",
+    "M11",
+    "M13",
+    "M14",
+    "M17",
+    "M18",
+    "M19",
+    "M2",
+    "M3",
+    "M5",
+    "M9"
+  ],
+  "source_memory_size": 20,
+  "retained_memory_size": 9,
+  "request": {
+    "model": "qwen3.8-omni-flash",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Use saved observations to perform the final personality reasoning task.\nReturn one JSON object matching this schema.\nOutput JSON schema: {\"type\":\"object\",\"properties\":{\"O\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"C\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"E\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"A\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"N\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"reasoning\":{\"type\":\"string\",\"minLength\":1},\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context_type\":{\"type\":\"string\",\"enum\":[\"reported\",\"observed\",\"unknown\"]},\"context\":{\"type\":\"string\",\"minLength\":1},\"expression\":{\"type\":\"string\",\"minLength\":1},\"citations\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"string\",\"enum\":[\"M1\",\"M4\",\"M6\",\"M7\",\"M8\",\"M12\",\"M15\",\"M16\",\"M20\"]}}},\"required\":[\"trait\",\"context_type\",\"context\",\"expression\",\"citations\"],\"additionalProperties\":false}}},\"required\":[\"O\",\"C\",\"E\",\"A\",\"N\",\"reasoning\",\"contextual\"],\"additionalProperties\":false} Return one JSON object."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Observation is finished. Return one JSON object, putting O,C,E,A,N class strings or null first, then concise reasoning and contextual expressions. State each conclusion once and finish the JSON. Each contextual item has trait, context_type (reported/observed/unknown), context, expression and citations (saved M IDs). Explain supported situation differences and their relation to the overall judgment, without averaging context directions or claiming personality changed over time. Proposed candidates and goals are plans, not observed facts. M IDs identify reads, not independent behaviors. Assess support from distinct behaviors in context; repeated or complementary reads clarify a behavior rather than multiply independent support. overlapping_media_reads marks shared recording regions only: different behaviors may share a window, and disjoint reads may describe the same event. Keep uncertain event relations unconfirmed and cite the reads used. The interview setting and a second language shape behavior: conduct the setting requires, brevity or plain wording, and the absence of a behavior are weak trait evidence; speech cut off at the edge of a read is not behavior. Weigh what the person chose to say or do, keep opposing evidence, and return null for a trait the observations do not support."
+          },
+          {
+            "type": "text",
+            "text": "{\"perception_end\": {\"reason\": \"candidate_pool_exhausted\", \"observations\": 20, \"pending_candidates\": 0}, \"question\": \"[0.00-18.00s] Tell me about yourself\\n[18.00-47.63s] Why should a company hire you?\\n[47.63-76.27s] Are you reliable? or Can I trust you with responsibilities?\\n[76.27-104.90s] Are you reliable? or Can I trust you with responsibilities?\\n[104.90-116.00s] What makes you angry?\\n[116.00-151.80s] Can you give an example of a time when you had to persuade others to adopt your ideas or proposals?\\n[151.80-182.80s] Can you give an example of a time when you had to take the initiative to solve a problem without being asked?\", \"traits\": {\"O\": \"Openness\", \"C\": \"Conscientiousness\", \"E\": \"Extraversion\", \"A\": \"Agreeableness\", \"N\": \"Neuroticism\"}, \"levels\": [\"very_low\", \"low\", \"medium\", \"high\", \"very_high\"], \"memory\": {\"observations\": [{\"id\": \"M1\", \"observation_id\": \"active_0\", \"modality\": \"audio_video\", \"retrieval_window\": [0.0, 10.0], \"content\": \"The interviewee, identified verbally as K Hemant Reddy, introduces himself in response to 'Tell me about yourself.' He states he is currently pursuing a B.Tech in CSE and is enrolled at Marwadi University, Jaipur.\\nAt the very start of his speech (approximately 0–2 s), he repeats 'I am… I am…' before completing his name, producing a brief verbal stumble. His delivery throughout the introduction is soft and measured rather than projecting loudly.\\nVisually, during the first two to three seconds he directs his gaze downward, away from the camera, while formulating his opening words. Around the four-to-five-second mark he lifts his eyes back toward the lens and maintains relatively steady forward gaze for the remainder of the clip.\\nHis seated posture in the pink collared shirt remains largely unchanged across the ten seconds; there is no significant lean, hand gesture, or torso shift visible in the sampled frames.\\nThe setting is a quiet study-hall or library environment with numbered partitioned cubicles (labels '77' and '6' visible). Between roughly seven and nine seconds a second individual walks through the background corridor behind the interviewee, carrying papers, without interacting with him.\\nNo further self-report beyond the name, degree program, and university is given within this ten-second window; the introduction is concise and stops after the institutional affiliation.\", \"content_status\": \"structured\"}, {\"id\": \"M4\", \"observation_id\": \"active_3\", \"modality\": \"audio_video\", \"retrieval_window\": [66.0, 76.0], \"content\": \"The interviewee, a man in a pink shirt seated in an office with orange cubicle partitions, speaks about his approach to task completion: he references working 'given circumstances' and finding 'a better way to finish the task.' This is a self-report describing his adaptive strategy when facing varying conditions.\\nHe self-corrects mid-sentence, repeating the word 'circumstances' ('given circumstances, circumstances'), which indicates he is formulating his response in real time rather than reciting a prepared script.\\nVisually across the ten seconds, the interviewee maintains a predominantly forward gaze toward the camera, with only minor head adjustments and no sustained downward look. His facial expression remains neutral-to-engaged, with mouth movements consistent with continuous speech.\\nHis vocal delivery includes noticeable pauses between phrase groups—after 'circumstances,' after the repeated 'circumstances,' and before 'to finish the task'—suggesting deliberate pacing as he structures his answer about reliability and responsibility.\", \"content_status\": \"structured\"}, {\"id\": \"M6\", \"observation_id\": \"active_5\", \"modality\": \"audio_video\", \"retrieval_window\": [116.0, 120.0], \"content\": \"The interviewee begins his response to the persuasion question at the very start of this 4-second window with the phrase 'I will persuade others to talk…' The sentence is clipped by the recording/window boundary at 4.0 s rather than trailing off naturally; the final word 'talk' is cut mid-articulation, indicating the utterance continues beyond this clip.\\nThe onset 'I will' does not carry the same flat, measured reliability cadence described in the prior observation (M5, where 'irrational decision making' was delivered with quickened pace and a stress peak on 'angry'). Instead, the opening here is more abrupt and forward-leaning in delivery, consistent with a shift into narrative/storytelling mode as he launches directly into an example without a preamble or self-correction.\\nVisually across frames 0.0–3.2 s, the interviewee's head remains upright and facing the camera lens; his mouth is open and moving in continuous speech articulation throughout. No hand gesture, head turn, or posture reset is visible within this window. His gaze stays locked on the camera, suggesting he is addressing the interviewer directly rather than looking away to recall details.\\nThere is no audible pause, filler word, or breath intake between the end of the prior answer (M5, which concluded around 0.0 s on this clock) and the start of 'I will persuade others to talk…' The transition is immediate, implying the interviewee had the persuasion example prepared or is continuing a train of thought without a reflective gap.\", \"content_status\": \"structured\"}, {\"id\": \"M7\", \"observation_id\": \"active_6\", \"modality\": \"audio_video\", \"retrieval_window\": [120.0, 130.0], \"content\": \"In this 0.0–10.0 s window, the interviewee continues the answer begun in the prior clip. He self-reports the condition under which he would try to get others to accept \\\"my ideas or proposals\\\": \\\"it's only when I definitely feel that the other person is doing irrational thinking and I am in a rational thinking way,\\\" and the audible utterance ends with the connective \\\"And,\\\" indicating the statement continues past the clip boundary.\\nObserved on the audio track, the conditional clause is delivered in a measured, largely continuous stretch, with no extended silence or filler before \\\"it's only when\\\"; \\\"definitely\\\" and the contrast between \\\"irrational thinking\\\" and \\\"rational thinking way\\\" receive slight prominence, and a brief pause occurs before the final \\\"And.\\\" Observed on video, the interviewee remains seated facing the camera in the same cubicle setting, with minimal head movement and continuous mouth articulation; his gaze is generally toward the camera lens, with only brief downward/eyelid closures during speech and no sustained break in eye contact, no hand gesture, body turn, or posture reset visible.\", \"content_status\": \"structured\"}, {\"id\": \"M8\", \"observation_id\": \"active_7\", \"modality\": \"audio_video\", \"retrieval_window\": [138.0, 148.0], \"content\": \"The interviewee produces a self-correction: 'I will take' trails off with a slight drop in volume and pitch, then 'I will persuade them' begins with a reset in intonation — not a flat mechanical repeat but a re-entry with marginally firmer onset on 'persuade.'\\nThe concrete example sentence ('Recently I had to do them in a project which led to better accuracy') is delivered in a continuous, slightly quicker cadence compared to the fragmented conditional framing that precedes it; the earlier portion contains audible pauses and restarts, while the example flows as a single narrative unit.\\nVisually, the interviewee remains in a leaned-back seated posture throughout the 10-second window, with minimal head movement and gaze directed slightly downward toward the camera; no notable change in facial animation accompanies the shift from conditional framing to the example sentence.\\nThe final phrase 'I persuaded them and got—' is cut off mid-sentence at the clip boundary, with the voice maintaining the same moderate pace and even tonal quality established in the example sentence.\", \"content_status\": \"structured\"}, {\"id\": \"M12\", \"observation_id\": \"active_11\", \"modality\": \"text\", \"retrieval_window\": [116.0, 141.0], \"content\": \"The text transcript (both segments marked unverified_asr) renders the interviewee's persuasion condition as containing dual irrationality: 'the other person is doing irrational thinking and I am doing irrational thinking.' The audio-video observation M7, however, recorded the spoken clause as 'the other person is doing irrational thinking and I am in a rational thinking way.' The discrepancy indicates the text rendering is a transcription artifact; the interviewee's actual stated condition contrasts irrationality attributed to others with rationality claimed for himself.\\nThe second text segment extends the persuasion criterion with an additional conditional layer: 'if I only believe I am going to get better results over the other decisions suggested by others, only in that case I will persuade them.' This shifts the justification from a rationality-versus-irrationality judgment to an expected-outcome comparison. Neither segment names a specific interlocutor, a specific idea or proposal, or a specific alternative that was rejected.\\nNo concrete example content appears within the two text segments themselves. The only narrative instance referenced across the full response is the sentence captured in M8 ('Recently I had to do them in a project which led to better accuracy'), which supplies no identifying details (who the others were, what the idea was, what competing proposal was set aside). The text segments function entirely as conditional framing preceding that generic example.\\nBoth segments carry the timing label unverified_asr, so their exact placement relative to the 25-second clip boundary cannot be pinned to a specific second. Their content aligns with the conditional stretch observed in M7 [4.0–14.0] and the self-correction-to-example transition in M8 [22.0–32.0], but the boundary between segment 1 and segment 2 does not correspond to any verified audio-video timestamp.\", \"content_status\": \"structured\"}, {\"id\": \"M15\", \"observation_id\": \"active_14\", \"modality\": \"audio_video\", \"retrieval_window\": [60.0, 70.0], \"content\": \"The interviewee, a man in a pink shirt and glasses seated in an open office with orange-red cubicle partitions, completes the sentence begun in the prior segment: \\\"my tasks and fulfill my responsibilities under any given circumstances, circumstances.\\\"\\nHe self-corrects at the tail of the utterance by repeating the word \\\"circumstances,\\\" producing the sequence \\\"given circumstances, circumstances\\\" with a brief pause between the two instances.\\nVocal delivery is deliberate, with audible pauses separating phrase groups: after \\\"tasks,\\\" after \\\"responsibilities,\\\" and between the two occurrences of \\\"circumstances.\\\" The repeated \\\"circumstances\\\" is delivered with a flatter, shorter prosodic contour compared to the first instance, which carries a slight rising-then-falling intonation as part of the ongoing clause.\\nVisually, across all ten seconds the interviewee maintains a predominantly forward gaze directed at the camera, with only minor lateral head adjustments and no sustained downward look. His facial expression remains neutral-to-engaged, and mouth movements are continuous and consistent with steady speech.\\nThe background shows rows of empty cubicle workstations, ceiling-mounted fluorescent light panels, a wall-mounted notice board on the left, and a yellow chair visible in the right-rear area. No other persons enter the frame.\\nThe utterance ends on the repeated \\\"circumstances\\\" without a terminal falling intonation that would signal full closure, leaving the sentence structurally open at the clip boundary.\", \"content_status\": \"structured\", \"overlapping_media_reads\": [\"M4\"]}, {\"id\": \"M16\", \"observation_id\": \"active_15\", \"modality\": \"audio_video\", \"retrieval_window\": [130.0, 140.0], \"content\": \"In the 0.0–10.0 s audio-video window, the interviewee (male, pink button-up shirt, glasses, seated in a library-style cubicle room with orange partitions numbered 77 and 6 visible behind him) delivers a conditional statement regarding when he would attempt to persuade others: 'if I only believe I am gonna get better results over the other decisions suggested by others, only in that case I will—'. The utterance terminates mid-sentence on 'I will,' with no trailing conjunction or completion audible before the clip boundary, indicating the thought continues into the next segment. On the audio track, the phrase is produced in a largely continuous stretch with a slight deceleration and volume drop on the final 'I will,' consistent with an incomplete clause rather than a deliberate stop. On video, the interviewee maintains a forward-facing seated posture with gaze directed toward the camera lens throughout; a minor rightward head tilt occurs around the 5–6 s mark and then corrects back to neutral by 8 s. Mouth articulation is continuous with no extended pause or filler sound visible in the jaw/lip movement pattern. No hand gesture, torso shift, or posture reset is observed within this window.\", \"content_status\": \"structured\", \"overlapping_media_reads\": [\"M8\"]}, {\"id\": \"M20\", \"observation_id\": \"active_19\", \"modality\": \"audio_video\", \"retrieval_window\": [10.0, 18.0], \"content\": \"The interviewee self-reports two interests in a concise declarative statement: he identifies as a 'data science enthusiast' and notes that he watches Formula 1 ('F1') when he is free. The two sentences are separated by a brief pause, delivered in a calm, matter-of-fact tone without elaboration or a concrete past example.\\nVisually, approximately 2–3 seconds into the clip the interviewee turns his head to his right, briefly directing his gaze away from the camera lens while continuing to speak, then returns to a forward-facing orientation by the 4–5 second mark. His mouth movements track the two short sentences; no hand gestures enter the frame and his seated posture in the salmon-pink collared shirt remains unchanged.\\nIn the background during the first one-to-two seconds, a second individual walks through the corridor behind the numbered cubicle partitions (labels '77' and '6' visible), without interacting with the interviewee. The setting remains the same quiet study-hall environment noted in prior segments.\\nNo narration of a specific past situation involving initiative, a chosen action, other participants, or an outcome is present in this eight-second window; the content is limited to a general hobby/interest self-report.\", \"content_status\": \"structured\"}]}}"
+          }
+        ]
+      }
+    ],
+    "modalities": [
+      "text"
+    ],
+    "max_tokens": 8192,
+    "reasoning_effort": "medium",
+    "stream": false,
+    "response_format": {
+      "type": "json_object"
+    }
+  },
+  "transport_log": [
+    "final_responses/132_even/final_20_1796366273196186053.json"
+  ],
+  "generated": {
+    "final": {
+      "O": {
+        "level": "low",
+        "reasoning": null
+      },
+      "C": {
+        "level": "medium",
+        "reasoning": null
+      },
+      "E": {
+        "level": "low",
+        "reasoning": null
+      },
+      "A": {
+        "level": "low",
+        "reasoning": null
+      },
+      "N": {
+        "level": "low",
+        "reasoning": null
+      }
+    },
+    "final_explanation": "Openness is low: interests (data science, F1) are named in a single flat sentence with no elaboration or imaginative connection, and the persuasion framing reduces interaction to a binary rational-vs-irrational axis with no acknowledgment of ambiguity or others' valid perspectives. Conscientiousness is medium: the interviewee self-reports fulfilling tasks 'under any given circumstances' and finding 'a better way to finish the task,' delivered with deliberate pacing and structured pauses, yet the sole concrete example ('a project which led to better accuracy') is generic and unnamed, limiting confidence above medium. Extraversion is low: vocal delivery is consistently soft and measured, no hand gestures appear across any window, the opening includes a brief verbal stumble and downward gaze, and responses remain concise without energetic projection; the interview setting requires some engagement, but even within that constraint expressiveness stays minimal. Agreeableness is low: the persuasion narrative explicitly positions others as 'doing irrational thinking' while claiming rationality for himself, and adds that he persuades only when he believes his results surpass 'other decisions suggested by others'; no mention of listening, compromise, or valuing others' input appears, though the tone remains calm rather than hostile. Neuroticism is low: the only nervous indicators are a two-second 'I am… I am…' stumble and initial downward gaze that resolve within seconds; thereafter delivery is stable, self-corrections are mild real-time formulations rather than anxious spirals, and no emotional volatility, worry, or distress is visible across the remaining windows.",
+    "raw_final": {
+      "O": "low",
+      "C": "medium",
+      "E": "low",
+      "A": "low",
+      "N": "low",
+      "reasoning": "Openness is low: interests (data science, F1) are named in a single flat sentence with no elaboration or imaginative connection, and the persuasion framing reduces interaction to a binary rational-vs-irrational axis with no acknowledgment of ambiguity or others' valid perspectives. Conscientiousness is medium: the interviewee self-reports fulfilling tasks 'under any given circumstances' and finding 'a better way to finish the task,' delivered with deliberate pacing and structured pauses, yet the sole concrete example ('a project which led to better accuracy') is generic and unnamed, limiting confidence above medium. Extraversion is low: vocal delivery is consistently soft and measured, no hand gestures appear across any window, the opening includes a brief verbal stumble and downward gaze, and responses remain concise without energetic projection; the interview setting requires some engagement, but even within that constraint expressiveness stays minimal. Agreeableness is low: the persuasion narrative explicitly positions others as 'doing irrational thinking' while claiming rationality for himself, and adds that he persuades only when he believes his results surpass 'other decisions suggested by others'; no mention of listening, compromise, or valuing others' input appears, though the tone remains calm rather than hostile. Neuroticism is low: the only nervous indicators are a two-second 'I am… I am…' stumble and initial downward gaze that resolve within seconds; thereafter delivery is stable, self-corrections are mild real-time formulations rather than anxious spirals, and no emotional volatility, worry, or distress is visible across the remaining windows.",
+      "contextual": [
+        {
+          "trait": "O",
+          "context_type": "reported",
+          "context": "Self-reported interests during 'Tell me about yourself'",
+          "expression": "Names 'data science enthusiast' and F1 viewing in two short declarative sentences with no elaboration, curiosity-driven follow-up, or imaginative linking between the interests.",
+          "citations": [
+            "M20"
+          ]
+        },
+        {
+          "trait": "O",
+          "context_type": "reported",
+          "context": "Conditional framing of when he would persuade others",
+          "expression": "Reduces the persuasion trigger to a binary contrast—others 'doing irrational thinking' versus himself 'in a rational thinking way'—showing limited tolerance for ambiguity or multiple valid viewpoints.",
+          "citations": [
+            "M7"
+          ]
+        },
+        {
+          "trait": "C",
+          "context_type": "reported",
+          "context": "Answer to 'Are you reliable? / Can I trust you with responsibilities?'",
+          "expression": "States he fulfils tasks and responsibilities 'under any given circumstances' and seeks 'a better way to finish the task,' delivered with deliberate phrase-group pauses and a self-correction on 'circumstances' indicating real-time careful formulation.",
+          "citations": [
+            "M4",
+            "M15"
+          ]
+        },
+        {
+          "trait": "C",
+          "context_type": "reported",
+          "context": "Concrete example offered within the persuasion answer",
+          "expression": "Provides a single generic sentence—'a project which led to better accuracy'—with no named interlocutor, specific idea, or rejected alternative, limiting evidentiary depth for conscientious planning.",
+          "citations": [
+            "M8",
+            "M12"
+          ]
+        },
+        {
+          "trait": "E",
+          "context_type": "observed",
+          "context": "Opening seconds of the self-introduction",
+          "expression": "Soft, measured vocal delivery; a brief 'I am… I am…' verbal stumble; gaze directed downward for the first two-to-three seconds before returning to the lens; no hand gesture or torso shift.",
+          "citations": [
+            "M1"
+          ]
+        },
+        {
+          "trait": "E",
+          "context_type": "observed",
+          "context": "Interest statement following the introduction",
+          "expression": "Calm, matter-of-fact tone with a single brief head turn away from camera then back; no gesturing, no vocal energy variation, responses remain concise without elaboration.",
+          "citations": [
+            "M20"
+          ]
+        },
+        {
+          "trait": "A",
+          "context_type": "reported",
+          "context": "Stated condition for attempting persuasion",
+          "expression": "Positions others as 'doing irrational thinking' while claiming the rational role for himself; no acknowledgment of others' legitimate perspectives or collaborative intent.",
+          "citations": [
+            "M7"
+          ]
+        },
+        {
+          "trait": "A",
+          "context_type": "reported",
+          "context": "Extended conditional layer on persuasion",
+          "expression": "Adds that he persuades only when he believes he will 'get better results over the other decisions suggested by others,' framing others' input as a benchmark to be surpassed rather than a contribution to weigh.",
+          "citations": [
+            "M12",
+            "M16"
+          ]
+        },
+        {
+          "trait": "N",
+          "context_type": "observed",
+          "context": "Very start of the interview response",
+          "expression": "A two-second repetition stumble ('I am… I am…') and initial downward gaze that resolve within three seconds; no further hesitation, tremor, or emotional spike follows in subsequent windows.",
+          "citations": [
+            "M1"
+          ]
+        },
+        {
+          "trait": "N",
+          "context_type": "observed",
+          "context": "Reliability answer delivery",
+          "expression": "Self-correction on 'circumstances' and deliberate pauses reflect real-time formulation rather than anxiety; facial expression stays neutral-to-engaged, vocal pitch and pace remain stable throughout.",
+          "citations": [
+            "M4",
+            "M15"
+          ]
+        }
+      ]
+    },
+    "final_status": "generated",
+    "final_error": null,
+    "contextual": [
+      {
+        "trait": "O",
+        "context_type": "reported",
+        "context": "Self-reported interests during 'Tell me about yourself'",
+        "expression": "Names 'data science enthusiast' and F1 viewing in two short declarative sentences with no elaboration, curiosity-driven follow-up, or imaginative linking between the interests.",
+        "citations": [
+          "M20"
+        ]
+      },
+      {
+        "trait": "O",
+        "context_type": "reported",
+        "context": "Conditional framing of when he would persuade others",
+        "expression": "Reduces the persuasion trigger to a binary contrast—others 'doing irrational thinking' versus himself 'in a rational thinking way'—showing limited tolerance for ambiguity or multiple valid viewpoints.",
+        "citations": [
+          "M7"
+        ]
+      },
+      {
+        "trait": "C",
+        "context_type": "reported",
+        "context": "Answer to 'Are you reliable? / Can I trust you with responsibilities?'",
+        "expression": "States he fulfils tasks and responsibilities 'under any given circumstances' and seeks 'a better way to finish the task,' delivered with deliberate phrase-group pauses and a self-correction on 'circumstances' indicating real-time careful formulation.",
+        "citations": [
+          "M4",
+          "M15"
+        ]
+      },
+      {
+        "trait": "C",
+        "context_type": "reported",
+        "context": "Concrete example offered within the persuasion answer",
+        "expression": "Provides a single generic sentence—'a project which led to better accuracy'—with no named interlocutor, specific idea, or rejected alternative, limiting evidentiary depth for conscientious planning.",
+        "citations": [
+          "M8",
+          "M12"
+        ]
+      },
+      {
+        "trait": "E",
+        "context_type": "observed",
+        "context": "Opening seconds of the self-introduction",
+        "expression": "Soft, measured vocal delivery; a brief 'I am… I am…' verbal stumble; gaze directed downward for the first two-to-three seconds before returning to the lens; no hand gesture or torso shift.",
+        "citations": [
+          "M1"
+        ]
+      },
+      {
+        "trait": "E",
+        "context_type": "observed",
+        "context": "Interest statement following the introduction",
+        "expression": "Calm, matter-of-fact tone with a single brief head turn away from camera then back; no gesturing, no vocal energy variation, responses remain concise without elaboration.",
+        "citations": [
+          "M20"
+        ]
+      },
+      {
+        "trait": "A",
+        "context_type": "reported",
+        "context": "Stated condition for attempting persuasion",
+        "expression": "Positions others as 'doing irrational thinking' while claiming the rational role for himself; no acknowledgment of others' legitimate perspectives or collaborative intent.",
+        "citations": [
+          "M7"
+        ]
+      },
+      {
+        "trait": "A",
+        "context_type": "reported",
+        "context": "Extended conditional layer on persuasion",
+        "expression": "Adds that he persuades only when he believes he will 'get better results over the other decisions suggested by others,' framing others' input as a benchmark to be surpassed rather than a contribution to weigh.",
+        "citations": [
+          "M12",
+          "M16"
+        ]
+      },
+      {
+        "trait": "N",
+        "context_type": "observed",
+        "context": "Very start of the interview response",
+        "expression": "A two-second repetition stumble ('I am… I am…') and initial downward gaze that resolve within three seconds; no further hesitation, tremor, or emotional spike follows in subsequent windows.",
+        "citations": [
+          "M1"
+        ]
+      },
+      {
+        "trait": "N",
+        "context_type": "observed",
+        "context": "Reliability answer delivery",
+        "expression": "Self-correction on 'circumstances' and deliberate pauses reflect real-time formulation rather than anxiety; facial expression stays neutral-to-engaged, vocal pitch and pace remain stable throughout.",
+        "citations": [
+          "M4",
+          "M15"
+        ]
+      }
+    ],
+    "contextual_status": "provided",
+    "contextual_errors": [],
+    "decision": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Use saved observations to perform the final personality reasoning task.\nReturn one JSON object matching this schema.\nOutput JSON schema: {\"type\":\"object\",\"properties\":{\"O\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"C\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"E\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"A\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"N\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]},{\"type\":\"null\"}]},\"reasoning\":{\"type\":\"string\",\"minLength\":1},\"contextual\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"trait\":{\"type\":\"string\",\"enum\":[\"O\",\"C\",\"E\",\"A\",\"N\"]},\"context_type\":{\"type\":\"string\",\"enum\":[\"reported\",\"observed\",\"unknown\"]},\"context\":{\"type\":\"string\",\"minLength\":1},\"expression\":{\"type\":\"string\",\"minLength\":1},\"citations\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"string\",\"enum\":[\"M1\",\"M4\",\"M6\",\"M7\",\"M8\",\"M12\",\"M15\",\"M16\",\"M20\"]}}},\"required\":[\"trait\",\"context_type\",\"context\",\"expression\",\"citations\"],\"additionalProperties\":false}}},\"required\":[\"O\",\"C\",\"E\",\"A\",\"N\",\"reasoning\",\"contextual\"],\"additionalProperties\":false} Return one JSON object.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "O": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "C": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "E": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "A": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "N": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "very_low",
+                      "low",
+                      "medium",
+                      "high",
+                      "very_high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reasoning": {
+                "type": "string",
+                "minLength": 1
+              },
+              "contextual": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trait": {
+                      "type": "string",
+                      "enum": [
+                        "O",
+                        "C",
+                        "E",
+                        "A",
+                        "N"
+                      ]
+                    },
+                    "context_type": {
+                      "type": "string",
+                      "enum": [
+                        "reported",
+                        "observed",
+                        "unknown"
+                      ]
+                    },
+                    "context": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "expression": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "citations": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "M1",
+                          "M4",
+                          "M6",
+                          "M7",
+                          "M8",
+                          "M12",
+                          "M15",
+                          "M16",
+                          "M20"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "trait",
+                    "context_type",
+                    "context",
+                    "expression",
+                    "citations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "O",
+              "C",
+              "E",
+              "A",
+              "N",
+              "reasoning",
+              "contextual"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Observation is finished. Return one JSON object, putting O,C,E,A,N class strings or null first, then concise reasoning and contextual expressions. State each conclusion once and finish the JSON. Each contextual item has trait, context_type (reported/observed/unknown), context, expression and citations (saved M IDs). Explain supported situation differences and their relation to the overall judgment, without averaging context directions or claiming personality changed over time. Proposed candidates and goals are plans, not observed facts. M IDs identify reads, not independent behaviors. Assess support from distinct behaviors in context; repeated or complementary reads clarify a behavior rather than multiply independent support. overlapping_media_reads marks shared recording regions only: different behaviors may share a window, and disjoint reads may describe the same event. Keep uncertain event relations unconfirmed and cite the reads used. The interview setting and a second language shape behavior: conduct the setting requires, brevity or plain wording, and the absence of a behavior are weak trait evidence; speech cut off at the edge of a read is not behavior. Weigh what the person chose to say or do, keep opposing evidence, and return null for a trait the observations do not support."
+            },
+            {
+              "type": "text",
+              "text": "{\"perception_end\": {\"reason\": \"candidate_pool_exhausted\", \"observations\": 20, \"pending_candidates\": 0}, \"question\": \"[0.00-18.00s] Tell me about yourself\\n[18.00-47.63s] Why should a company hire you?\\n[47.63-76.27s] Are you reliable? or Can I trust you with responsibilities?\\n[76.27-104.90s] Are you reliable? or Can I trust you with responsibilities?\\n[104.90-116.00s] What makes you angry?\\n[116.00-151.80s] Can you give an example of a time when you had to persuade others to adopt your ideas or proposals?\\n[151.80-182.80s] Can you give an example of a time when you had to take the initiative to solve a problem without being asked?\", \"traits\": {\"O\": \"Openness\", \"C\": \"Conscientiousness\", \"E\": \"Extraversion\", \"A\": \"Agreeableness\", \"N\": \"Neuroticism\"}, \"levels\": [\"very_low\", \"low\", \"medium\", \"high\", \"very_high\"], \"memory\": {\"observations\": [{\"id\": \"M1\", \"observation_id\": \"active_0\", \"modality\": \"audio_video\", \"retrieval_window\": [0.0, 10.0], \"content\": \"The interviewee, identified verbally as K Hemant Reddy, introduces himself in response to 'Tell me about yourself.' He states he is currently pursuing a B.Tech in CSE and is enrolled at Marwadi University, Jaipur.\\nAt the very start of his speech (approximately 0–2 s), he repeats 'I am… I am…' before completing his name, producing a brief verbal stumble. His delivery throughout the introduction is soft and measured rather than projecting loudly.\\nVisually, during the first two to three seconds he directs his gaze downward, away from the camera, while formulating his opening words. Around the four-to-five-second mark he lifts his eyes back toward the lens and maintains relatively steady forward gaze for the remainder of the clip.\\nHis seated posture in the pink collared shirt remains largely unchanged across the ten seconds; there is no significant lean, hand gesture, or torso shift visible in the sampled frames.\\nThe setting is a quiet study-hall or library environment with numbered partitioned cubicles (labels '77' and '6' visible). Between roughly seven and nine seconds a second individual walks through the background corridor behind the interviewee, carrying papers, without interacting with him.\\nNo further self-report beyond the name, degree program, and university is given within this ten-second window; the introduction is concise and stops after the institutional affiliation.\", \"content_status\": \"structured\"}, {\"id\": \"M4\", \"observation_id\": \"active_3\", \"modality\": \"audio_video\", \"retrieval_window\": [66.0, 76.0], \"content\": \"The interviewee, a man in a pink shirt seated in an office with orange cubicle partitions, speaks about his approach to task completion: he references working 'given circumstances' and finding 'a better way to finish the task.' This is a self-report describing his adaptive strategy when facing varying conditions.\\nHe self-corrects mid-sentence, repeating the word 'circumstances' ('given circumstances, circumstances'), which indicates he is formulating his response in real time rather than reciting a prepared script.\\nVisually across the ten seconds, the interviewee maintains a predominantly forward gaze toward the camera, with only minor head adjustments and no sustained downward look. His facial expression remains neutral-to-engaged, with mouth movements consistent with continuous speech.\\nHis vocal delivery includes noticeable pauses between phrase groups—after 'circumstances,' after the repeated 'circumstances,' and before 'to finish the task'—suggesting deliberate pacing as he structures his answer about reliability and responsibility.\", \"content_status\": \"structured\"}, {\"id\": \"M6\", \"observation_id\": \"active_5\", \"modality\": \"audio_video\", \"retrieval_window\": [116.0, 120.0], \"content\": \"The interviewee begins his response to the persuasion question at the very start of this 4-second window with the phrase 'I will persuade others to talk…' The sentence is clipped by the recording/window boundary at 4.0 s rather than trailing off naturally; the final word 'talk' is cut mid-articulation, indicating the utterance continues beyond this clip.\\nThe onset 'I will' does not carry the same flat, measured reliability cadence described in the prior observation (M5, where 'irrational decision making' was delivered with quickened pace and a stress peak on 'angry'). Instead, the opening here is more abrupt and forward-leaning in delivery, consistent with a shift into narrative/storytelling mode as he launches directly into an example without a preamble or self-correction.\\nVisually across frames 0.0–3.2 s, the interviewee's head remains upright and facing the camera lens; his mouth is open and moving in continuous speech articulation throughout. No hand gesture, head turn, or posture reset is visible within this window. His gaze stays locked on the camera, suggesting he is addressing the interviewer directly rather than looking away to recall details.\\nThere is no audible pause, filler word, or breath intake between the end of the prior answer (M5, which concluded around 0.0 s on this clock) and the start of 'I will persuade others to talk…' The transition is immediate, implying the interviewee had the persuasion example prepared or is continuing a train of thought without a reflective gap.\", \"content_status\": \"structured\"}, {\"id\": \"M7\", \"observation_id\": \"active_6\", \"modality\": \"audio_video\", \"retrieval_window\": [120.0, 130.0], \"content\": \"In this 0.0–10.0 s window, the interviewee continues the answer begun in the prior clip. He self-reports the condition under which he would try to get others to accept \\\"my ideas or proposals\\\": \\\"it's only when I definitely feel that the other person is doing irrational thinking and I am in a rational thinking way,\\\" and the audible utterance ends with the connective \\\"And,\\\" indicating the statement continues past the clip boundary.\\nObserved on the audio track, the conditional clause is delivered in a measured, largely continuous stretch, with no extended silence or filler before \\\"it's only when\\\"; \\\"definitely\\\" and the contrast between \\\"irrational thinking\\\" and \\\"rational thinking way\\\" receive slight prominence, and a brief pause occurs before the final \\\"And.\\\" Observed on video, the interviewee remains seated facing the camera in the same cubicle setting, with minimal head movement and continuous mouth articulation; his gaze is generally toward the camera lens, with only brief downward/eyelid closures during speech and no sustained break in eye contact, no hand gesture, body turn, or posture reset visible.\", \"content_status\": \"structured\"}, {\"id\": \"M8\", \"observation_id\": \"active_7\", \"modality\": \"audio_video\", \"retrieval_window\": [138.0, 148.0], \"content\": \"The interviewee produces a self-correction: 'I will take' trails off with a slight drop in volume and pitch, then 'I will persuade them' begins with a reset in intonation — not a flat mechanical repeat but a re-entry with marginally firmer onset on 'persuade.'\\nThe concrete example sentence ('Recently I had to do them in a project which led to better accuracy') is delivered in a continuous, slightly quicker cadence compared to the fragmented conditional framing that precedes it; the earlier portion contains audible pauses and restarts, while the example flows as a single narrative unit.\\nVisually, the interviewee remains in a leaned-back seated posture throughout the 10-second window, with minimal head movement and gaze directed slightly downward toward the camera; no notable change in facial animation accompanies the shift from conditional framing to the example sentence.\\nThe final phrase 'I persuaded them and got—' is cut off mid-sentence at the clip boundary, with the voice maintaining the same moderate pace and even tonal quality established in the example sentence.\", \"content_status\": \"structured\"}, {\"id\": \"M12\", \"observation_id\": \"active_11\", \"modality\": \"text\", \"retrieval_window\": [116.0, 141.0], \"content\": \"The text transcript (both segments marked unverified_asr) renders the interviewee's persuasion condition as containing dual irrationality: 'the other person is doing irrational thinking and I am doing irrational thinking.' The audio-video observation M7, however, recorded the spoken clause as 'the other person is doing irrational thinking and I am in a rational thinking way.' The discrepancy indicates the text rendering is a transcription artifact; the interviewee's actual stated condition contrasts irrationality attributed to others with rationality claimed for himself.\\nThe second text segment extends the persuasion criterion with an additional conditional layer: 'if I only believe I am going to get better results over the other decisions suggested by others, only in that case I will persuade them.' This shifts the justification from a rationality-versus-irrationality judgment to an expected-outcome comparison. Neither segment names a specific interlocutor, a specific idea or proposal, or a specific alternative that was rejected.\\nNo concrete example content appears within the two text segments themselves. The only narrative instance referenced across the full response is the sentence captured in M8 ('Recently I had to do them in a project which led to better accuracy'), which supplies no identifying details (who the others were, what the idea was, what competing proposal was set aside). The text segments function entirely as conditional framing preceding that generic example.\\nBoth segments carry the timing label unverified_asr, so their exact placement relative to the 25-second clip boundary cannot be pinned to a specific second. Their content aligns with the conditional stretch observed in M7 [4.0–14.0] and the self-correction-to-example transition in M8 [22.0–32.0], but the boundary between segment 1 and segment 2 does not correspond to any verified audio-video timestamp.\", \"content_status\": \"structured\"}, {\"id\": \"M15\", \"observation_id\": \"active_14\", \"modality\": \"audio_video\", \"retrieval_window\": [60.0, 70.0], \"content\": \"The interviewee, a man in a pink shirt and glasses seated in an open office with orange-red cubicle partitions, completes the sentence begun in the prior segment: \\\"my tasks and fulfill my responsibilities under any given circumstances, circumstances.\\\"\\nHe self-corrects at the tail of the utterance by repeating the word \\\"circumstances,\\\" producing the sequence \\\"given circumstances, circumstances\\\" with a brief pause between the two instances.\\nVocal delivery is deliberate, with audible pauses separating phrase groups: after \\\"tasks,\\\" after \\\"responsibilities,\\\" and between the two occurrences of \\\"circumstances.\\\" The repeated \\\"circumstances\\\" is delivered with a flatter, shorter prosodic contour compared to the first instance, which carries a slight rising-then-falling intonation as part of the ongoing clause.\\nVisually, across all ten seconds the interviewee maintains a predominantly forward gaze directed at the camera, with only minor lateral head adjustments and no sustained downward look. His facial expression remains neutral-to-engaged, and mouth movements are continuous and consistent with steady speech.\\nThe background shows rows of empty cubicle workstations, ceiling-mounted fluorescent light panels, a wall-mounted notice board on the left, and a yellow chair visible in the right-rear area. No other persons enter the frame.\\nThe utterance ends on the repeated \\\"circumstances\\\" without a terminal falling intonation that would signal full closure, leaving the sentence structurally open at the clip boundary.\", \"content_status\": \"structured\", \"overlapping_media_reads\": [\"M4\"]}, {\"id\": \"M16\", \"observation_id\": \"active_15\", \"modality\": \"audio_video\", \"retrieval_window\": [130.0, 140.0], \"content\": \"In the 0.0–10.0 s audio-video window, the interviewee (male, pink button-up shirt, glasses, seated in a library-style cubicle room with orange partitions numbered 77 and 6 visible behind him) delivers a conditional statement regarding when he would attempt to persuade others: 'if I only believe I am gonna get better results over the other decisions suggested by others, only in that case I will—'. The utterance terminates mid-sentence on 'I will,' with no trailing conjunction or completion audible before the clip boundary, indicating the thought continues into the next segment. On the audio track, the phrase is produced in a largely continuous stretch with a slight deceleration and volume drop on the final 'I will,' consistent with an incomplete clause rather than a deliberate stop. On video, the interviewee maintains a forward-facing seated posture with gaze directed toward the camera lens throughout; a minor rightward head tilt occurs around the 5–6 s mark and then corrects back to neutral by 8 s. Mouth articulation is continuous with no extended pause or filler sound visible in the jaw/lip movement pattern. No hand gesture, torso shift, or posture reset is observed within this window.\", \"content_status\": \"structured\", \"overlapping_media_reads\": [\"M8\"]}, {\"id\": \"M20\", \"observation_id\": \"active_19\", \"modality\": \"audio_video\", \"retrieval_window\": [10.0, 18.0], \"content\": \"The interviewee self-reports two interests in a concise declarative statement: he identifies as a 'data science enthusiast' and notes that he watches Formula 1 ('F1') when he is free. The two sentences are separated by a brief pause, delivered in a calm, matter-of-fact tone without elaboration or a concrete past example.\\nVisually, approximately 2–3 seconds into the clip the interviewee turns his head to his right, briefly directing his gaze away from the camera lens while continuing to speak, then returns to a forward-facing orientation by the 4–5 second mark. His mouth movements track the two short sentences; no hand gestures enter the frame and his seated posture in the salmon-pink collared shirt remains unchanged.\\nIn the background during the first one-to-two seconds, a second individual walks through the corridor behind the numbered cubicle partitions (labels '77' and '6' visible), without interacting with the interviewee. The setting remains the same quiet study-hall environment noted in prior segments.\\nNo narration of a specific past situation involving initiative, a chosen action, other participants, or an outcome is present in this eight-second window; the content is limited to a general hobby/interest self-report.\", \"content_status\": \"structured\"}]}}"
+            }
+          ]
+        }
+      ],
+      "tokens": [],
+      "text": "{\n  \"O\": \"low\",\n  \"C\": \"medium\",\n  \"E\": \"low\",\n  \"A\": \"low\",\n  \"N\": \"low\",\n  \"reasoning\": \"Openness is low: interests (data science, F1) are named in a single flat sentence with no elaboration or imaginative connection, and the persuasion framing reduces interaction to a binary rational-vs-irrational axis with no acknowledgment of ambiguity or others' valid perspectives. Conscientiousness is medium: the interviewee self-reports fulfilling tasks 'under any given circumstances' and finding 'a better way to finish the task,' delivered with deliberate pacing and structured pauses, yet the sole concrete example ('a project which led to better accuracy') is generic and unnamed, limiting confidence above medium. Extraversion is low: vocal delivery is consistently soft and measured, no hand gestures appear across any window, the opening includes a brief verbal stumble and downward gaze, and responses remain concise without energetic projection; the interview setting requires some engagement, but even within that constraint expressiveness stays minimal. Agreeableness is low: the persuasion narrative explicitly positions others as 'doing irrational thinking' while claiming rationality for himself, and adds that he persuades only when he believes his results surpass 'other decisions suggested by others'; no mention of listening, compromise, or valuing others' input appears, though the tone remains calm rather than hostile. Neuroticism is low: the only nervous indicators are a two-second 'I am… I am…' stumble and initial downward gaze that resolve within seconds; thereafter delivery is stable, self-corrections are mild real-time formulations rather than anxious spirals, and no emotional volatility, worry, or distress is visible across the remaining windows.\",\n  \"contextual\": [\n    {\n      \"trait\": \"O\",\n      \"context_type\": \"reported\",\n      \"context\": \"Self-reported interests during 'Tell me about yourself'\",\n      \"expression\": \"Names 'data science enthusiast' and F1 viewing in two short declarative sentences with no elaboration, curiosity-driven follow-up, or imaginative linking between the interests.\",\n      \"citations\": [\"M20\"]\n    },\n    {\n      \"trait\": \"O\",\n      \"context_type\": \"reported\",\n      \"context\": \"Conditional framing of when he would persuade others\",\n      \"expression\": \"Reduces the persuasion trigger to a binary contrast—others 'doing irrational thinking' versus himself 'in a rational thinking way'—showing limited tolerance for ambiguity or multiple valid viewpoints.\",\n      \"citations\": [\"M7\"]\n    },\n    {\n      \"trait\": \"C\",\n      \"context_type\": \"reported\",\n      \"context\": \"Answer to 'Are you reliable? / Can I trust you with responsibilities?'\",\n      \"expression\": \"States he fulfils tasks and responsibilities 'under any given circumstances' and seeks 'a better way to finish the task,' delivered with deliberate phrase-group pauses and a self-correction on 'circumstances' indicating real-time careful formulation.\",\n      \"citations\": [\"M4\", \"M15\"]\n    },\n    {\n      \"trait\": \"C\",\n      \"context_type\": \"reported\",\n      \"context\": \"Concrete example offered within the persuasion answer\",\n      \"expression\": \"Provides a single generic sentence—'a project which led to better accuracy'—with no named interlocutor, specific idea, or rejected alternative, limiting evidentiary depth for conscientious planning.\",\n      \"citations\": [\"M8\", \"M12\"]\n    },\n    {\n      \"trait\": \"E\",\n      \"context_type\": \"observed\",\n      \"context\": \"Opening seconds of the self-introduction\",\n      \"expression\": \"Soft, measured vocal delivery; a brief 'I am… I am…' verbal stumble; gaze directed downward for the first two-to-three seconds before returning to the lens; no hand gesture or torso shift.\",\n      \"citations\": [\"M1\"]\n    },\n    {\n      \"trait\": \"E\",\n      \"context_type\": \"observed\",\n      \"context\": \"Interest statement following the introduction\",\n      \"expression\": \"Calm, matter-of-fact tone with a single brief head turn away from camera then back; no gesturing, no vocal energy variation, responses remain concise without elaboration.\",\n      \"citations\": [\"M20\"]\n    },\n    {\n      \"trait\": \"A\",\n      \"context_type\": \"reported\",\n      \"context\": \"Stated condition for attempting persuasion\",\n      \"expression\": \"Positions others as 'doing irrational thinking' while claiming the rational role for himself; no acknowledgment of others' legitimate perspectives or collaborative intent.\",\n      \"citations\": [\"M7\"]\n    },\n    {\n      \"trait\": \"A\",\n      \"context_type\": \"reported\",\n      \"context\": \"Extended conditional layer on persuasion\",\n      \"expression\": \"Adds that he persuades only when he believes he will 'get better results over the other decisions suggested by others,' framing others' input as a benchmark to be surpassed rather than a contribution to weigh.\",\n      \"citations\": [\"M12\", \"M16\"]\n    },\n    {\n      \"trait\": \"N\",\n      \"context_type\": \"observed\",\n      \"context\": \"Very start of the interview response\",\n      \"expression\": \"A two-second repetition stumble ('I am… I am…') and initial downward gaze that resolve within three seconds; no further hesitation, tremor, or emotional spike follows in subsequent windows.\",\n      \"citations\": [\"M1\"]\n    },\n    {\n      \"trait\": \"N\",\n      \"context_type\": \"observed\",\n      \"context\": \"Reliability answer delivery\",\n      \"expression\": \"Self-correction on 'circumstances' and deliberate pauses reflect real-time formulation rather than anxiety; facial expression stays neutral-to-engaged, vocal pitch and pace remain stable throughout.\",\n      \"citations\": [\"M4\", \"M15\"]\n    }\n  ]\n}",
+      "kind": "final",
+      "step": 20,
+      "tokenization": "pending_student_tokenizer",
+      "backend": "qwen_api",
+      "model": "qwen3.8-omni-flash",
+      "format_mode": "json_object",
+      "prompt_tokens": 3855,
+      "completion_tokens": 4351,
+      "usage_available": true,
+      "usage": {
+        "completion_tokens": 4351,
+        "completion_tokens_details": {
+          "reasoning_tokens": 3041,
+          "text_tokens": 1310
+        },
+        "prompt_tokens": 3855,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 3855
+        },
+        "total_tokens": 8206
+      },
+      "response_id": "chatcmpl-b585b9ba-4f85-9874-acb0-829e8103ac07",
+      "finish_reason": "stop",
+      "truncated": false,
+      "contextual_status": "provided",
+      "contextual_errors": []
+    }
+  },
+  "status": "generated"
+}
