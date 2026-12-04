@@ -167,7 +167,7 @@ def main():
                       spotcheck_belief_flags=sum(row["belief_leak"] for row in review)))
     if plan["budget"]["text_estimate"] > plan["budget"]["text_limit"]:
         status = "stopped_offline_budget"
-        result["stop_reason"] = "offline_text_estimate_exceeded_4000"
+        result["stop_reason"] = "offline_text_estimate_exceeded_cap"
     elif plan["totals"]["usable_people"] < MINIMUM_PEOPLE:
         status = "stopped_below_anchor_threshold"
     elif choices is None:

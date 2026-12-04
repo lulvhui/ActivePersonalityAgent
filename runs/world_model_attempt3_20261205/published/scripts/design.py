@@ -10,7 +10,7 @@ import numpy as np
 from anchor import OUT, PRIOR, SEED, projected_trajectory, read, write
 
 MINIMUM_PEOPLE = 15
-TEXT_LIMIT = 4000
+TEXT_LIMIT = 4500
 
 
 def folds(turn_ids):

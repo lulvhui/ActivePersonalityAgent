@@ -45,3 +45,15 @@
 - scripts/experiment.py `872a4bc63fbc788a1bfb11c629738a1087f5f6033da03aa8f3864546e5bd0300`
 - scripts/leakage.py `b9ea9941c9fe849418a968b57cb7ee5c63c1d2cd4bb32f7c95ba02082631555d`
 - scripts/report.py `940e1215476214df89faf74f19611799be72a1b4b6b87ebd0d4ffabb53f61ff6`
+
+## 预算上限修订
+
+修订记录时间为 （UTC）。在尝试 3 的任何 API 调用之前做出，尚无教师 Final、模型处理或对比选择的结果。已知信息限于离线锚定和既有预算估算。根据任务后续授权，将文本请求成本上限从 4,000 提高到 4,500。原估算 4,043 次，超过原上限 43 次（约 1.1%），低于修订上限。
+
+文本上限只控制成本。预算估算方法、离线样本与折、教师上限、提示、结构校验、泄漏排除、指标和可行性判定规则均沿用原预登记。按 4,500 次执行离线预算门槛、选择前额度复核和实际请求硬上限。
+
+更新文件 SHA-256
+
+- anchor_summary.json `9ce86b49167ba751c0aa52f638f422ec41af21e79d4d8cd3788af32d99fc8728`
+- scripts/design.py `c1030fdc7be8c7710b5d71e05b7b53c6dad221be5c46d9fa6454332d7016490b`
+- scripts/report.py `fbcae8c1d52bdc1b388a048c19bb0b96242f26925f48d830a455353edc4e73c4`
