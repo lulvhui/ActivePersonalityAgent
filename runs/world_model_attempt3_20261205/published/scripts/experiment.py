@@ -1,6 +1,7 @@
 """Run the frozen experiment, with independent checks before any selection requests."""
 
 import argparse
+from hashlib import sha256
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
@@ -426,16 +427,18 @@ def review_decisions():
     return turn_flags, belief_flags
 
 
-def plan_choices():
-    review_turns, review_beliefs = review_decisions()
+def plan_choices(apply_screen=False):
+    review_turns, review_beliefs = review_decisions() if apply_screen else (set(), set())
     people = read(OUT / "prepared.json")
-    screening = {(f["person_id"], f["fold"]): f for f in read(OUT / "leakage_screen.json")}
+    screening = {}
+    if apply_screen:
+        screening = {(f["person_id"], f["fold"]): f for f in read(OUT / "leakage_screen.json")}
     rng = random.Random(SEED)
     plans, excluded_folds, excluded_turns = [], [], []
     for fold in people:
         pid, name = fold["person_id"], fold["fold"]
         key = (pid, name)
-        flags = screening[key]
+        flags = screening.get(key, {"belief_flags": [], "turn_flags": {}})
         fold_reasons = [why for why in (fold["exclusion"],
                                        "automatic_belief_leak" if flags["belief_flags"] else None,
                                        "spotcheck_belief_leak" if key in review_beliefs else None) if why]
@@ -476,14 +479,21 @@ def plan_choices():
                               candidate_turns=order, guidance=guidance,
                               pressure=turn["guidance"]["pressure"], inputs=inputs))
     result = dict(turns=plans, excluded_folds=excluded_folds, excluded_turns=excluded_turns)
-    write(OUT / "choice_plan.json", result)
+    if not apply_screen:
+        result["analysis"] = "main_unscreened"
+    filename = "choice_plan_screened.json" if apply_screen else "choice_plan.json"
+    write(OUT / filename, result)
     return result
 
 
 def select(workers):
     frozen = ready_plan()
     plan_path = OUT / "choice_plan.json"
-    plan = read(plan_path) if plan_path.exists() else plan_choices()
+    plan = read(plan_path)
+    plan_fingerprint = sha256(plan_path.read_bytes()).hexdigest()
+    if (plan.get("analysis") != "main_unscreened"
+            or f"`{plan_fingerprint}`" not in (OUT / "preregistration.md").read_text()):
+        raise ValueError("Preregistration does not identify the amended choice plan")
     turns = plan["turns"]
     if len({t["person_id"] for t in turns}) < MINIMUM_PEOPLE:
         print("Stop: too few people with two valid options in at least one fold", flush=True)
@@ -504,12 +514,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("prepare", "sample", "plan", "select"))
     parser.add_argument("--workers", type=int, default=12)
+    parser.add_argument("--screened", action="store_true", help="Reproduce the archived screened plan")
     args = parser.parse_args()
     if args.stage == "prepare":
         prepare(args.workers)
     elif args.stage == "sample":
         review_sample()
     elif args.stage == "plan":
-        plan_choices()
+        plan_choices(apply_screen=args.screened)
     else:
         select(args.workers)

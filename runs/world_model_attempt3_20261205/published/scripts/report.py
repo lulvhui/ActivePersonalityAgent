@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from statistics import mean
+import re
 
 import numpy as np
 
@@ -139,6 +140,42 @@ def exclusions(plan, prepared, selection):
                 choice_people=len({k[0] for k in targeted}))
 
 
+SPECIFIC_CLUES = re.compile(r"\b(?:interviewers?|examiners?|proctors?|invigilators?|cameras?|microphones?)\b", re.I)
+
+
+def audit_specific_clues(prepared, selection):
+    main_folds = {(r["person_id"], r["fold"]) for r in selection["turns"]}
+    matches = []
+    for fold in prepared:
+        if fold["belief"] is None:
+            continue
+        items = fold["belief"]["contextual"]
+        terms = sorted({match[0].lower() for item in items for field in ("context", "expression")
+                        for match in SPECIFIC_CLUES.finditer(item[field])})
+        if terms:
+            key = (fold["person_id"], fold["fold"])
+            matches.append(dict(person_id=key[0], fold=key[1], terms=terms, in_main=key in main_folds))
+    main_matches = [entry for entry in matches if entry["in_main"]]
+    return dict(pattern=SPECIFIC_CLUES.pattern, prepared_folds=sum(f["belief"] is not None for f in prepared),
+                main_folds=len(main_folds), prepared_flagged_folds=len(matches),
+                main_flagged_folds=len(main_matches),
+                main_folds_per_term=dict(Counter(term for f in main_matches for term in f["terms"])),
+                matches=matches)
+
+
+def sensitivity_results(rows, screening, review):
+    screened = read(OUT / "choice_plan_screened.json")
+    kept = {(r["person_id"], r["fold"], r["turn"]) for r in screened["turns"]}
+    flagged_beliefs = {(f["person_id"], f["fold"]) for f in screening if f["belief_flags"]}
+    flagged_beliefs.update((r["person_id"], r["fold"]) for r in review if r["belief_leak"])
+    restricted = [r for r in rows if (r["person_id"], r["fold"], r["turn"]) in kept]
+    without_flagged = [r for r in rows if (r["person_id"], r["fold"]) not in flagged_beliefs]
+    return dict(exploratory=True, reuse_main_choice_responses_and_options=True,
+                original_screened_turns=metrics(restricted),
+                excluding_flagged_belief_folds=metrics(without_flagged),
+                flagged_belief_folds=len(flagged_beliefs))
+
+
 def main():
     plan = read(OUT / "anchor_summary.json")
     prepared = read_optional("prepared.json", [])
@@ -165,6 +202,10 @@ def main():
                       spotcheck_records=len(review),
                       spotcheck_description_flags=sum(row["description_leak"] for row in review),
                       spotcheck_belief_flags=sum(row["belief_leak"] for row in review)))
+    if selection.get("analysis") == "main_unscreened":
+        result["analysis"] = selection["analysis"]
+        result["specific_belief_clues"] = audit_specific_clues(prepared, selection)
+        result["selection_budget"] = read(OUT / "selection_budget.json")
     if plan["budget"]["text_estimate"] > plan["budget"]["text_limit"]:
         status = "stopped_offline_budget"
         result["stop_reason"] = "offline_text_estimate_exceeded_cap"
@@ -172,12 +213,16 @@ def main():
         status = "stopped_below_anchor_threshold"
     elif choices is None:
         status = "stopped_before_completed_selection"
+        if result.get("selection_budget", {}).get("exceeds_remaining"):
+            result["stop_reason"] = "exact_choice_count_exceeds_remaining_text_budget"
     else:
         status = "completed_selection"
     conclusion = ("未运行对比选择，无法判定可行性。" if call_audit["stages"].get("choice", 0) == 0
                   else "未完成对比选择，无法判定可行性。")
     if choices is not None:
         result["metrics"] = metrics(choices)
+        if selection.get("analysis") == "main_unscreened":
+            result["sensitivity"] = sensitivity_results(choices, screening, review)
         primary = result["metrics"]["overall"]["c2_minus_c1"]
         result["choice_response_failures"] = dict(Counter(
             name for row in choices for name, outcome in row["outcomes"].items() if outcome is None))
