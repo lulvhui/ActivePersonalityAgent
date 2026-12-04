@@ -2,7 +2,9 @@
 """Align ordered RIIV Part 1 questions and answers to their full recordings."""
 
 import argparse
+from difflib import SequenceMatcher
 from functools import lru_cache
+from itertools import accumulate
 import hashlib
 import json
 import math
@@ -215,31 +217,35 @@ def _edit_matches(reference, hypothesis):
     return mapping
 
 
-def align_segment(scores, words, word_matches, window, dictionary, offset, duration):
+def align_segment(scores, words, word_matches, window, dictionary, offset, duration, *, use_star=True, include_frame_counts=False):
     """Force the supported words in one window and preserve omitted words in output."""
     import torch
     from torchaudio.functional import forced_align, merge_tokens
 
     star = dictionary["*"]
     entries = [dict(word=word, start=None, end=None, mean_frame_log_probability=None) for word in words]
-    targets = [star]
+    targets = [star] if use_star else []
     ranges = []
     for index, (word, hits) in enumerate(zip(words, word_matches)):
         if len(hits) * 2 < len(word):
-            if targets[-1] != star:
+            if use_star and targets[-1] != star:
                 targets.append(star)
             continue
         start = len(targets)
         targets.extend(dictionary[char] for char in word)
         ranges.append((index, start, len(targets)))
-    if targets[-1] != star:
+    if use_star and targets[-1] != star:
         targets.append(star)
 
     left, right = window
     total_log_probability = frame_count = 0
     if ranges and right - left >= len(targets) + sum(a == b for a, b in zip(targets, targets[1:])):
-        window_scores = scores[left:right].clone()
-        window_scores[:, star] = window_scores[:, :star].amax(dim=-1) - 0.15
+        window_scores = scores[left:right]
+        if use_star:
+            window_scores = window_scores.clone()
+            window_scores[:, star] = window_scores[:, :star].amax(dim=-1) - 0.15
+        else:
+            window_scores = window_scores[:, :star]
         path, probabilities = forced_align(
             window_scores.unsqueeze(0).contiguous(),
             torch.tensor([targets], dtype=torch.int32, device=scores.device),
@@ -257,6 +263,8 @@ def align_segment(scores, words, word_matches, window, dictionary, offset, durat
             log_probability = sum(span.score * len(span) for span in aligned)
             entries[index].update(start=round(first, 6), end=round(last, 6),
                                   mean_frame_log_probability=round(log_probability / frames, 6))
+            if include_frame_counts:
+                entries[index]["matched_character_frames"] = frames
             total_log_probability += log_probability
             frame_count += frames
 
@@ -328,6 +336,118 @@ def align_transcript(scores, turns, dictionary, offset, duration, alignment_devi
     return results
 
 
+def subtitle_tokens(text):
+    return tuple(normalize(text.lower())[0])
+
+
+def subtitle_candidates(subtitle, segments):
+    """Score a display line by the ordered transcript words it contains."""
+    for index, segment in enumerate(segments):
+        if not segment:
+            continue
+        if len(segment) < 4:
+            if any(subtitle[i : i + len(segment)] == segment
+                   for i in range(len(subtitle) - len(segment) + 1)):
+                yield index, len(segment)
+            continue
+        matcher = SequenceMatcher(None, segment, subtitle, autojunk=False)
+        blocks = matcher.get_matching_blocks()
+        longest = max(block.size for block in blocks)
+        hits = sum(block.size for block in blocks)
+        if longest >= 3 and hits >= 4 and hits >= 0.4 * len(subtitle):
+            yield index, hits + longest / 2
+
+
+def subtitle_windows(turns, lines):
+    """Find a maximum-weight monotone path of display lines through Q/A segments."""
+    segments = [subtitle_tokens(text) for turn in turns for text in turn]
+    scores = [0.0] * len(segments)
+    paths = [None] * len(segments)
+    for line_i, line in enumerate(lines):
+        # Snapshot prefix optima so one display line cannot satisfy two segments.
+        prefixes = list(accumulate(range(len(segments)), lambda a, b: a if scores[a] >= scores[b] else b))
+        updates = []
+        for segment_i, weight in subtitle_candidates(subtitle_tokens(line["text"]), segments):
+            previous = prefixes[segment_i]
+            updates.append((segment_i, scores[previous] + weight, paths[previous]))
+        for segment_i, score, previous_path in updates:
+            if score > scores[segment_i]:
+                scores[segment_i], paths[segment_i] = score, (line_i, segment_i, previous_path)
+
+    matches = [[] for _ in segments]
+    path = paths[max(range(len(scores)), key=scores.__getitem__)] if scores else None
+    while path is not None:
+        line_i, segment_i, path = path
+        matches[segment_i].append(line_i)
+    results = []
+    for question, answer in zip(matches[::2], matches[1::2]):
+        if question and answer:
+            results.append(dict(start=lines[question[-1]]["start"], end=lines[answer[0]]["end"],
+                                question_lines=question[::-1], answer_lines=answer[::-1]))
+        else:
+            results.append(None)
+    return results
+
+
+def align_window(model, waveform, turn, window, dictionary, offset, duration, device):
+    """Decode one subtitle-scoped audio clip and force its complete Q/A text."""
+    start = max(0.0, window["start"] - 2)
+    end = min(duration, window["end"] + 2)
+    left = max(0, math.ceil((start - offset) * RATE))
+    right = min(waveform.numel(), math.floor((end - offset) * RATE))
+    normalized = [normalize(text) for text in turn]
+    words = [word for part, _ in normalized for word in part]
+    if right - left < STRIDE or not all(part for part, _ in normalized):
+        return None
+    scores = emissions(model, waveform[left:right], device).to(device)
+    local_offset = offset + left / RATE
+    local_end = min(duration, offset + right / RATE)
+    full = align_segment(scores, words, [range(len(word)) for word in words],
+                         (0, len(scores)), dictionary, local_offset, local_end,
+                         use_star=False, include_frame_counts=True)
+    if full["word_coverage"] < 1:
+        return None
+
+    split = len(normalized[0][0])
+    boundaries = [full["words"][:split], full["words"][split:]]
+    result = {}
+    for key, entries, text, (_, expansions) in zip(("question", "answer"), boundaries, turn, normalized):
+        # Each word's aggregate score is weighted by its matching character frames.
+        frames = [entry["matched_character_frames"] for entry in entries]
+        confidence = sum(entry["mean_frame_log_probability"] * count
+                         for entry, count in zip(entries, frames)) / sum(frames)
+        result[key] = dict(start=entries[0]["start"], end=entries[-1]["end"],
+                           words=entries, word_coverage=1.0, mean_frame_log_probability=confidence,
+                           text=text, expansions=expansions)
+    return result, [max(0.0, local_offset), local_end]
+
+
+def align_with_subtitles(model, waveform, turns, lines, dictionary, offset, duration, device, global_rows):
+    windows = subtitle_windows(turns, lines)
+    global_results = None
+    output = []
+    for index, (turn, window) in enumerate(zip(turns, windows), 1):
+        local = align_window(model, waveform, turn, window, dictionary, offset, duration, device) if window else None
+        if local is None:
+            if global_results is None:
+                global_results = global_rows()
+            row = global_results[index - 1].copy()
+            if window is None:
+                reason = "subtitle_match_failed" if lines else "no_subtitles"
+            else:
+                reason = "window_alignment_failed"
+            row.update(alignment_source="global", subtitle_window=window,
+                       fallback_reason=reason, needs_review=True)
+        else:
+            segments, audio_window = local
+            reasons = {key: review_reasons(segment) for key, segment in segments.items()}
+            row = dict(turn=index, **segments, subtitle_window=window, audio_window_seconds=audio_window,
+                       alignment_source="subtitle_window", needs_review=any(reasons.values()),
+                       review_reasons=reasons)
+        output.append(row)
+    return output
+
+
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
@@ -352,7 +472,12 @@ def main():
     cohort.add_argument("--all", action="store_true", help="all RIIV people with transcripts")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--cpu-threads", type=int, default=8)
+    parser.add_argument("--mode", choices=["global", "subtitle-window"], default="global")
+    parser.add_argument("--subtitle-dir", type=Path, help="directory of person-level OCR timelines")
+    parser.add_argument("--subtitle-coverage", type=Path, help="optional visual/OCR audit of subtitle coverage")
     args = parser.parse_args()
+    if args.mode == "subtitle-window" and args.subtitle_dir is None:
+        parser.error("--subtitle-dir is required for subtitle-window mode")
     if args.cpu_threads < 1:
         parser.error("--cpu-threads must be positive")
 
@@ -360,6 +485,13 @@ def main():
     people = sorted(transcripts, key=int) if args.all else list(dict.fromkeys(person.zfill(2) for person in args.people))
     if missing := set(people) - transcripts.keys():
         parser.error(f"Unknown RIIV person IDs: {sorted(missing)}")
+    coverage = {}
+    if args.mode == "subtitle-window" and args.subtitle_coverage:
+        audit = json.loads(args.subtitle_coverage.read_text(encoding="utf-8"))
+        coverage = {row["person_id"]: row["has_subtitles"] for row in audit["people"]}
+        if uncovered := set(people) - coverage.keys():
+            parser.error(f"Missing subtitle audit for: {sorted(uncovered, key=int)}")
+
     model_path = args.model_dir / "model.pt"
     if not model_path.is_file():
         parser.error(f"Missing {model_path}. Download from {MODEL_URL}")
@@ -388,8 +520,25 @@ def main():
         started, cpu_started = time.perf_counter(), time.process_time()
         video = args.dataset_root / "videos" / person / "part 1.mp4"
         waveform, offset, duration, audio_source = load_audio(video, args.media_cache)
-        scores = emissions(model, waveform, device)
-        rows = align_transcript(scores, transcripts[person], dictionary, offset, duration, device)
+
+        def global_rows():
+            scores = emissions(model, waveform, device)
+            return align_transcript(scores, transcripts[person], dictionary, offset, duration, device)
+
+        metadata = {}
+        if args.mode == "subtitle-window":
+            subtitle_path = args.subtitle_dir / f"{person}.json"
+            lines = []
+            if coverage.get(person, True):
+                timeline = json.loads(subtitle_path.read_text(encoding="utf-8"))
+                if timeline["person_id"] != person:
+                    raise ValueError(f"Subtitle timeline person mismatch: {subtitle_path}")
+                lines = timeline["lines"]
+            rows = align_with_subtitles(model, waveform, transcripts[person], lines,
+                                        dictionary, offset, duration, device, global_rows)
+            metadata = {"mode": args.mode, "subtitle_timeline": str(subtitle_path) if coverage.get(person, True) else None}
+        else:
+            rows = global_rows()
         audio_seconds = waveform.numel() / RATE
         wall, cpu = time.perf_counter() - started, time.process_time() - cpu_started
         write_json(args.output_dir / f"{person}.json", dict(
@@ -397,7 +546,7 @@ def main():
             video_seconds=duration, audio_offset_seconds=offset, device=device, cpu_threads=args.cpu_threads,
             model="torchaudio.pipelines.MMS_FA", model_sha256=model_sha256, torchaudio=torchaudio.__version__,
             wall_seconds=wall, cpu_seconds=cpu, wall_seconds_per_audio_minute=wall * 60 / audio_seconds,
-            cpu_seconds_per_audio_minute=cpu * 60 / audio_seconds, turns=rows,
+            cpu_seconds_per_audio_minute=cpu * 60 / audio_seconds, turns=rows, **metadata,
         ))
         print(f"{person}: {len(rows)} rounds, {audio_seconds:.1f}s audio, {wall:.1f}s elapsed, {cpu:.1f}s CPU", flush=True)
 

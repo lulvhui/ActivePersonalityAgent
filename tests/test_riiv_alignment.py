@@ -1,9 +1,13 @@
 import unittest
+from unittest.mock import Mock, patch
 
 import torch
 from torchaudio.pipelines import MMS_FA
 
-from scripts.align_riiv_transcripts import align_transcript, emissions, normalize, review_reasons
+from scripts.align_riiv_transcripts import (
+    RATE, align_transcript, align_window, align_with_subtitles, emissions, normalize,
+    review_reasons, subtitle_windows,
+)
 
 
 class RiivAlignmentTests(unittest.TestCase):
@@ -58,6 +62,55 @@ class RiivAlignmentTests(unittest.TestCase):
 
         waveform = torch.arange(25 * 16_000 + 100, dtype=torch.float32)
         torch.testing.assert_close(emissions(FrameStarts(), waveform, "cpu")[:, 0], waveform[::320])
+
+
+    def test_subtitles_match_monotonically_without_crossing_rounds(self):
+        turns = [
+            ("Where do you live these days?", "I live in a small apartment."),
+            ("Do you enjoy walking to work?", "I take the train every morning."),
+        ]
+        lines = [
+            {"text": text, "start": i, "end": i + 1}
+            for i, text in enumerate([
+                turns[0][0], "I live in a small", "in a small apartment",
+                turns[1][0], turns[1][1], turns[0][1],
+            ])
+        ]
+        windows = subtitle_windows(turns, lines)
+        self.assertEqual(windows, [
+            {"start": 0, "end": 3, "question_lines": [0], "answer_lines": [1, 2]},
+            {"start": 3, "end": 5, "question_lines": [3], "answer_lines": [4]},
+        ])
+        self.assertEqual(subtitle_windows(turns, lines[:1]), [None, None])
+
+    def test_no_subtitles_reuses_global_fallback_and_marks_every_round(self):
+        base = [{"turn": i, "needs_review": False, "answer": {"start": i}} for i in (1, 2)]
+        fallback = Mock(return_value=base)
+        result = align_with_subtitles(None, None, [("hi", "yes")] * 2, [], {},
+                                      0, 10, "cpu", fallback)
+        fallback.assert_called_once_with()
+        self.assertTrue(all(row["needs_review"] for row in result))
+        self.assertTrue(all(row["fallback_reason"] == "no_subtitles" for row in result))
+        self.assertEqual([row["answer"] for row in result], [row["answer"] for row in base])
+        self.assertFalse(any(row["needs_review"] for row in base))
+
+    def test_window_uses_absolute_audio_offset_and_clamps_to_recording(self):
+        dictionary = MMS_FA.get_dict()
+        wave = torch.arange(6 * RATE)
+        scores = torch.full((150, len(dictionary)), -10.0)
+        labels = [0] * 150
+        labels[50:52] = [dictionary[char] for char in "hi"]
+        labels[60:63] = [dictionary[char] for char in "yes"]
+        scores[range(len(labels)), labels] = 0
+        with patch("scripts.align_riiv_transcripts.emissions", return_value=scores) as infer:
+            actual, clip = align_window(None, wave, ("hi", "yes"), {"start": 1.5, "end": 1.75},
+                                        dictionary, 0.75, 3.75, "cpu")
+        torch.testing.assert_close(infer.call_args.args[1], wave[:3 * RATE])
+        self.assertEqual(clip, [0.75, 3.75])
+        self.assertEqual(actual["question"]["start"], 1.75)
+        self.assertEqual(actual["answer"]["end"], 2.01)
+        self.assertEqual(actual["answer"]["words"][0]["matched_character_frames"], 3)
+        self.assertGreater(actual["answer"]["mean_frame_log_probability"], -1)
 
 
 if __name__ == "__main__":
