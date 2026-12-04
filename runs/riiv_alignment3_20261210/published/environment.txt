@@ -1,0 +1,50 @@
+RIIV 对齐 3 · CPU 环境
+
+独立 venv
+  /mnt/r6_hdd4t/lhlu/envs/riiv-align
+  Python 3.10.22，基础解释器 /home/lhlu/miniconda3/envs/active-personality/bin/python
+  include-system-site-packages = true
+
+MMS_FA 复用 active-personality 中配套的 PyTorch/TorchAudio 2.6.0+cu124。
+已有的 MMS_FA 强制对齐实现依赖 TorchAudio 2.6 的 forced_align，复用可保持与对齐 1、2 版本一致并避免重复安装 PyTorch/CUDA。pip 安装在新 venv 内执行。pip check 通过。
+
+环境创建命令
+  /home/lhlu/miniconda3/envs/active-personality/bin/python -m venv --system-site-packages /mnt/r6_hdd4t/lhlu/envs/riiv-align
+  /mnt/r6_hdd4t/lhlu/envs/riiv-align/bin/python -m pip install faster-whisper==1.2.1 ctranslate2==4.9.1 onnxruntime==1.23.2 coloredlogs==15.0.1 flatbuffers==25.12.19 humanfriendly==10.0 protobuf==7.36.2
+
+新 venv 安装的运行依赖
+  faster-whisper 1.2.1
+  ctranslate2 4.9.1
+  onnxruntime 1.23.2
+  coloredlogs 15.0.1
+  flatbuffers 25.12.19
+  humanfriendly 10.0
+  protobuf 7.36.2
+  pip 23.0.1，setuptools 79.0.1
+
+复用的主要包
+  torch 2.6.0+cu124，torchaudio 2.6.0+cu124
+  nvidia-cublas-cu12 12.4.5.8，nvidia-cudnn-cu12 9.1.0.70
+  av 14.2.0，huggingface-hub 0.36.2，tokenizers 0.22.2
+  numpy 1.26.4，soundfile 0.13.1，numba 0.68.1，PyYAML 6.0.4，tqdm 4.70.1
+
+宿主
+  Intel Core i5-12600KF，10 核，16 个逻辑 CPU，x86_64
+  两个 CPU 队列，每队列 8 个模型线程，OPENBLAS_NUM_THREADS=1，MKL_NUM_THREADS=8
+  FFmpeg/ffprobe N-128889-g88c46fce27-20261113
+  /mnt/r6_hdd4t/lhlu/ActivePersonalityAgent/.local-tools/ffmpeg/bin
+
+本地模型
+  faster-whisper medium（CTranslate2）/mnt/r6_hdd4t/lhlu/models/medium
+  model.bin 1,527,906,378 bytes；本地 tokenizer.json，不请求联网模型服务
+  MMS_FA /mnt/r6_hdd4t/lhlu/models/mms_fa/model.pt
+  model.pt SHA-256 20ef12963ab4924bef49ac4fc7f58ad5da2ee43b2c11bc8c853c9b90ecdbc680
+
+验证和测试解释器
+  /home/lhlu/miniconda3/envs/active-personality/bin/python
+
+faster-whisper medium 文件 SHA-256
+9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae  /mnt/r6_hdd4t/lhlu/models/medium/model.bin
+fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  /mnt/r6_hdd4t/lhlu/models/medium/tokenizer.json
+3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807  /mnt/r6_hdd4t/lhlu/models/medium/config.json
+34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  /mnt/r6_hdd4t/lhlu/models/medium/vocabulary.txt

@@ -19,6 +19,14 @@ import numpy as np
 DATA = Path("/mnt/r6_hdd4t/lhlu/IELTS_2")
 MEDIA_CACHE = DATA.parent / "ActivePersonalityAgent/cache/media"
 MODEL_DIR = DATA.parent / "models/mms_fa"
+WHISPER_MODEL = DATA.parent / "models/medium"
+WORD_COVERAGE = 0.70
+WHISPER_OPTIONS = dict(
+    language="en", task="transcribe", beam_size=5, temperature=0.0,
+    condition_on_previous_text=False, word_timestamps=True, vad_filter=True,
+    vad_parameters=dict(threshold=0.5, min_speech_duration_ms=0, min_silence_duration_ms=500,
+                        speech_pad_ms=400, max_speech_duration_s=30),
+)
 MODEL_URL = "https://dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt"
 RATE = 16_000
 STRIDE = 320
@@ -168,7 +176,7 @@ def emissions(model, waveform, device):
 
 
 def edit_matches(reference, hypothesis):
-    """Match equal characters in a global minimum-edit path."""
+    """Match equal tokens in a global minimum-edit path."""
     run_edit = compiled_edit_matches()
     return run_edit(np.asarray(reference, dtype=np.int32), np.asarray(hypothesis, dtype=np.int32))
 
@@ -448,6 +456,89 @@ def align_with_subtitles(model, waveform, turns, lines, dictionary, offset, dura
     return output
 
 
+def refine_whisper_segment(segment, model, waveform, dictionary, offset, duration, device):
+    """Refine one Whisper segment on its original audio timeline."""
+    raw_words = [dict(text=word.word, start=word.start, end=word.end,
+                      probability=word.probability) for word in segment.words or ()]
+    words = [word for raw in raw_words for word in normalize(raw["text"])[0]]
+    left = max(0, round(segment.start * RATE))
+    right = min(waveform.numel(), round(segment.end * RATE))
+    clip_start = offset + left / RATE
+    clip_end = min(duration, offset + right / RATE)
+    fallback = None
+    if not words:
+        fallback = "no_normalized_words"
+    elif right - left < STRIDE or clip_end <= max(0, clip_start):
+        fallback = "invalid_segment_window"
+    else:
+        try:
+            scores = emissions(model, waveform[left:right], device).to(device)
+            aligned = align_segment(scores, words, [range(len(word)) for word in words],
+                                    (0, len(scores)), dictionary, clip_start, clip_end, use_star=False)
+            if aligned["word_coverage"] < 1 or any(
+                not math.isfinite(word["mean_frame_log_probability"]) for word in aligned["words"]
+            ):
+                fallback = "incomplete_ctc_alignment"
+        except (RuntimeError, ValueError, KeyError) as exc:
+            fallback = f"{type(exc).__name__}: {exc}"
+
+    if fallback is not None:
+        entries = []
+        for raw in raw_words:
+            start, end = (max(0.0, min(duration, raw[key] + offset)) for key in ("start", "end"))
+            entries.extend(dict(word=word, start=start, end=end) for word in normalize(raw["text"])[0])
+    else:
+        entries = aligned["words"]
+    return dict(id=segment.id, audio_seconds=[segment.start, segment.end], text=segment.text,
+                whisper_words=raw_words, words=entries, fallback_reason=fallback,
+                source="whisper" if fallback is not None else "mms_fa")
+
+
+def match_transcript_words(turns, segments):
+    """Project the ordered question and answer text onto one global word path."""
+    parts = [(text, *normalize(text)) for turn in turns for text in turn]
+    reference = [word for _, words, _ in parts for word in words]
+    hypothesis = [(segment, word) for segment in segments for word in segment["words"]]
+    vocabulary = {word: i for i, word in enumerate(dict.fromkeys(
+        reference + [word["word"] for _, word in hypothesis]
+    ))}
+    mapping = edit_matches([vocabulary[word] for word in reference],
+                           [vocabulary[word["word"]] for _, word in hypothesis])
+    matched = []
+    for word, index in zip(reference, mapping):
+        entry = dict(word=word, start=None, end=None)
+        if index >= 0:
+            segment, hypothesis_word = hypothesis[index]
+            if hypothesis_word["start"] < hypothesis_word["end"]:
+                entry.update(hypothesis_word, whisper_segment=segment["id"], source=segment["source"])
+        matched.append(entry)
+
+    results = []
+    cursor = 0
+    for text, words, expansions in parts:
+        entries = matched[cursor:cursor + len(words)]
+        cursor += len(words)
+        timed = [word for word in entries if word["start"] is not None]
+        start, end = (timed[0]["start"], timed[-1]["end"]) if timed else (None, None)
+        coverage = len(timed) / len(words) if words else 0.0
+        reasons = []
+        if coverage < WORD_COVERAGE:
+            reasons.append("low_word_coverage")
+        if start is None or start >= end:
+            start = end = None
+            reasons.append("invalid_interval")
+        results.append((dict(text=text, start=start, end=end, words=entries,
+                             word_coverage=coverage, expansions=expansions), reasons))
+
+    return [
+        dict(turn=index, question=question, answer=answer, alignment_source="retranscribe",
+             needs_review=bool(question_reasons or answer_reasons),
+             review_reasons=dict(question=question_reasons, answer=answer_reasons))
+        for index, ((question, question_reasons), (answer, answer_reasons))
+        in enumerate(zip(results[::2], results[1::2]), 1)
+    ]
+
+
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
@@ -472,7 +563,8 @@ def main():
     cohort.add_argument("--all", action="store_true", help="all RIIV people with transcripts")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--cpu-threads", type=int, default=8)
-    parser.add_argument("--mode", choices=["global", "subtitle-window"], default="global")
+    parser.add_argument("--mode", choices=["global", "subtitle-window", "retranscribe"], default="global")
+    parser.add_argument("--whisper-model", type=Path, default=WHISPER_MODEL)
     parser.add_argument("--subtitle-dir", type=Path, help="directory of person-level OCR timelines")
     parser.add_argument("--subtitle-coverage", type=Path, help="optional visual/OCR audit of subtitle coverage")
     args = parser.parse_args()
@@ -516,6 +608,12 @@ def main():
     bundle = torchaudio.pipelines.MMS_FA
     model = bundle.get_model(with_star=True, dl_kwargs={"model_dir": str(args.model_dir)}).to(device).eval()
     dictionary = bundle.get_dict()
+    if args.mode == "retranscribe":
+        from faster_whisper import WhisperModel
+
+        compute_type = "int8" if device == "cpu" else "float16"
+        whisper = WhisperModel(str(args.whisper_model), device=device, compute_type=compute_type,
+                               cpu_threads=args.cpu_threads, local_files_only=True)
     for person in people:
         started, cpu_started = time.perf_counter(), time.process_time()
         video = args.dataset_root / "videos" / person / "part 1.mp4"
@@ -537,6 +635,18 @@ def main():
             rows = align_with_subtitles(model, waveform, transcripts[person], lines,
                                         dictionary, offset, duration, device, global_rows)
             metadata = {"mode": args.mode, "subtitle_timeline": str(subtitle_path) if coverage.get(person, True) else None}
+        elif args.mode == "retranscribe":
+            began = time.perf_counter()
+            decoded, _ = whisper.transcribe(waveform.numpy(), **WHISPER_OPTIONS)
+            decoded = list(decoded)
+            transcribe_seconds = time.perf_counter() - began
+            segments = [refine_whisper_segment(segment, model, waveform, dictionary, offset, duration, device)
+                        for segment in decoded]
+            rows = match_transcript_words(transcripts[person], segments)
+            metadata = dict(mode=args.mode, whisper_model=str(args.whisper_model),
+                            whisper_compute_type=compute_type, whisper_options=WHISPER_OPTIONS,
+                            transcribe_wall_seconds=transcribe_seconds, word_coverage_threshold=WORD_COVERAGE,
+                            whisper_segments=segments)
         else:
             rows = global_rows()
         audio_seconds = waveform.numel() / RATE

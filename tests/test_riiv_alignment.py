@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import torch
@@ -6,7 +7,7 @@ from torchaudio.pipelines import MMS_FA
 
 from scripts.align_riiv_transcripts import (
     RATE, align_transcript, align_window, align_with_subtitles, emissions, normalize,
-    review_reasons, subtitle_windows,
+    match_transcript_words, refine_whisper_segment, review_reasons, subtitle_windows,
 )
 
 
@@ -111,6 +112,50 @@ class RiivAlignmentTests(unittest.TestCase):
         self.assertEqual(actual["answer"]["end"], 2.01)
         self.assertEqual(actual["answer"]["words"][0]["matched_character_frames"], 3)
         self.assertGreater(actual["answer"]["mean_frame_log_probability"], -1)
+
+
+    def test_retranscription_matches_globally_with_insertions_and_deleted_words(self):
+        turns = [("Hi there?", "I live by the sea."), ("And now?", "Nothing matched.")]
+        heard = "intro hi there i live uh by sea and now other".split()
+        words = [dict(word=word, start=float(i), end=i + 0.5) for i, word in enumerate(heard)]
+        segments = [dict(id=1, source="mms_fa", words=words[:5]),
+                    dict(id=2, source="whisper", words=words[5:])]
+        first, second = match_transcript_words(turns, segments)
+        self.assertEqual((first["question"]["start"], first["question"]["end"]), (1, 2.5))
+        self.assertEqual((first["answer"]["start"], first["answer"]["end"]), (3, 7.5))
+        self.assertEqual(first["answer"]["word_coverage"], 0.8)
+        self.assertIsNone(first["answer"]["words"][3]["start"])
+        self.assertEqual(first["answer"]["words"][-1]["source"], "whisper")
+        self.assertFalse(first["needs_review"])
+        self.assertTrue(second["needs_review"])
+        self.assertIsNone(second["answer"]["end"])
+
+    def test_mms_segment_refines_on_absolute_timeline_or_preserves_whisper_words(self):
+        dictionary = MMS_FA.get_dict()
+        waveform = torch.arange(3 * RATE)
+        segment = SimpleNamespace(
+            id=4, start=1.0, end=2.0, text="Hi", words=[
+                SimpleNamespace(word=" Hi", start=1.0, end=2.0, probability=0.9),
+            ],
+        )
+        scores = torch.full((50, len(dictionary)), -10.0)
+        scores[:, 0] = 0
+        scores[12:16, 0] = -10
+        scores[12:14, dictionary["h"]] = 0
+        scores[14:16, dictionary["i"]] = 0
+        with patch("scripts.align_riiv_transcripts.emissions", return_value=scores) as infer:
+            refined = refine_whisper_segment(segment, None, waveform, dictionary, -0.25, 3, "cpu")
+        torch.testing.assert_close(infer.call_args.args[1], waveform[RATE:2 * RATE])
+        self.assertEqual(refined["source"], "mms_fa")
+        self.assertIsNone(refined["fallback_reason"])
+        self.assertEqual((refined["words"][0]["start"], refined["words"][0]["end"]), (0.99, 1.07))
+        self.assertEqual(refined["whisper_words"][0]["start"], 1.0)
+
+        with patch("scripts.align_riiv_transcripts.emissions", side_effect=RuntimeError("CTC failed")):
+            fallback = refine_whisper_segment(segment, None, waveform, dictionary, -0.25, 3, "cpu")
+        self.assertEqual(fallback["source"], "whisper")
+        self.assertIn("CTC failed", fallback["fallback_reason"])
+        self.assertEqual((fallback["words"][0]["start"], fallback["words"][0]["end"]), (0.75, 1.75))
 
 
 if __name__ == "__main__":
