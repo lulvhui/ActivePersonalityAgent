@@ -30,7 +30,11 @@ def freeze_cohort(transcripts):
     return dict(seed=SEED, repeated_20=repeated, additional_20=random.Random(SEED).sample(pool, 20))
 
 
-def collect(people, transcripts, dataset_root):
+def reference_key(item):
+    return (item["person_id"], item["turn"], item["record_id"], item["reference_seconds"], item["quote"])
+
+
+def collect(people, transcripts, dataset_root, decisions):
     sources = {person: {} for person in people}
     manifests = {}
     for directory in (ACQUISITION, ACQUISITION / "recovery_20261201", ACQUISITION / "recovery_20261202"):
@@ -46,6 +50,7 @@ def collect(people, transcripts, dataset_root):
                 )
 
     report = dict(manifest_sha256=manifests, people={}, references=[])
+    candidates = []
     for person in people:
         turns = [dict(Q=q, A=a) for q, a in transcripts[person]]
         phrases = anchor.unique_phrases(turns, anchor.ANCHOR_WORDS)
@@ -92,6 +97,21 @@ def collect(people, transcripts, dataset_root):
                                 memory_content_sha256=hashlib.sha256(record["content"].encode()).hexdigest())
                     key = (window[1] - window[0], window[0], record["id"],
                            item["reference_seconds"], item["quote"], source)
+                    candidates.append(item.copy())
+                    if decision := decisions.get(reference_key(item)):
+                        corrected = decision.get("corrected_clip_seconds")
+                        if corrected is None:
+                            counters["excluded_candidates"] += 1
+                            continue
+                        start, end = corrected
+                        if not 0 <= start <= end <= window[1] - window[0] or end - start > 2:
+                            raise ValueError(f"Invalid corrected reference window: {decision}")
+                        item.update(local_time_text=decision["corrected_time_text"],
+                                    location_seconds=[window[0] + start, window[0] + end],
+                                    reference_seconds=window[0] + (start + end) / 2,
+                                    audit_reason=decision["reason"])
+                        counters["corrected_candidates"] += 1
+                        key = (key[0], key[1], key[2], item["reference_seconds"], key[4], key[5])
                     current = shortlisted.get(item["turn"])
                     if current is None or key < current[0]:
                         shortlisted[item["turn"]] = key, item
@@ -99,18 +119,26 @@ def collect(people, transcripts, dataset_root):
                                         media_id=media_id, video_size_bytes=stat.st_size,
                                         video_seconds=duration, references=len(shortlisted), **counters)
         report["references"].extend(shortlisted[turn][1] for turn in sorted(shortlisted))
-    return report
+    return report, candidates
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-root", type=Path, default=DATA)
     parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument("--candidates", type=Path, help="optional output for a source-only quote audit")
     args = parser.parse_args()
     transcripts = read_transcripts(args.dataset_root / "world_model/world_state_annotated.json")
     cohort = freeze_cohort(transcripts)
     people = cohort["repeated_20"] + cohort["additional_20"]
-    report = collect(people, transcripts, args.dataset_root)
+    audit_file = OUT / "memory_reference_audit.json"
+    decisions = {reference_key(item): item for item in anchor.read(audit_file)}
+    report, candidates = collect(people, transcripts, args.dataset_root, decisions)
+    if decisions.keys() - {reference_key(item) for item in candidates}:
+        raise ValueError("Some recorded audit decisions do not identify an extracted candidate")
+    report["audit_sha256"] = hashlib.sha256(audit_file.read_bytes()).hexdigest()
+    if args.candidates:
+        write_json(args.candidates, candidates)
     write_json(args.output_dir / "cohort.json", cohort)
     write_json(args.output_dir / "memory_references.json", report)
     print(f"Froze {len(report['references'])} Memory points across "
