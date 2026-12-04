@@ -499,6 +499,7 @@ def main():
         return 1
 
     api_key, base_url = credentials(args.env_file)
+    report["credential_present"] = bool(api_key)
     calls_dir = args.output / "calls"
     if args.stage == "prepare" and calls_dir.exists():
         parser.error("Prepare requires an output without an existing API call log")
