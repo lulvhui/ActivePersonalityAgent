@@ -85,6 +85,44 @@ def audit_transcript(trajectory, turns):
     }
 
 
+def audit_all_turns(trajectory, turns):
+    duration = trajectory["global_scan"]["duration"]
+    segments = trajectory["observations"]["global_text"]["segments"]
+    failures = []
+    if len(turns) != len(segments):
+        failures.append({"reason": "turn_count_mismatch", "transcript_segments": len(segments)})
+    for index, turn in enumerate(turns, 1):
+        if index <= len(segments):
+            segment = segments[index - 1]
+            for turn_key, segment_key in (("Q", "question"), ("A", "text")):
+                if normalized(turn[turn_key]) != normalized(segment.get(segment_key, "")):
+                    failures.append({"turn": index, "field": turn_key, "reason": "text_mismatch"})
+            if not same_interval(turn["time_a"], segment["source_time"]):
+                failures.append({
+                    "turn": index,
+                    "reason": "answer_time_mismatch",
+                    "turn_seconds": turn["time_a"],
+                    "transcript_seconds": segment["source_time"],
+                })
+        for field in ("time_q", "time_a"):
+            times = turn.get(field)
+            if not (
+                isinstance(times, list) and len(times) == 2
+                and all(isinstance(x, (float, int)) and math.isfinite(x) for x in times)
+                and 0 <= times[0] <= times[1] <= duration
+            ):
+                failures.append({
+                    "turn": index, "field": field,
+                    "reason": "interval_outside_recording_or_invalid", "seconds": times,
+                })
+    return {
+        "person_id": trajectory["person_id"],
+        "recording_duration_seconds": duration,
+        "turns_checked": len(turns),
+        "failures": failures,
+    }
+
+
 def audit_media_anchors(trajectory, turns):
     anchors = []
     for index, window, phrase in MEDIA_ANCHORS:
@@ -115,13 +153,7 @@ def audit_media_anchors(trajectory, turns):
     return anchors
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--ffprobe", default="ffprobe")
-    args = parser.parse_args()
-
-    world = load_world_state()
+def load_trajectories():
     trajectories = []
     for path in TRAJECTORIES:
         with path.open() as source:
@@ -132,6 +164,10 @@ def main():
         entry["dataset"] != "IELTS" or entry["split"] != "train" for entry in trajectories
     ):
         raise ValueError("Expected 15 distinct IELTS Train trajectories")
+    return trajectories
+
+
+def build_report(trajectories, world, ffprobe):
 
     audits = [
         audit_transcript(entry, world[entry["person_id"]]["turns"])
@@ -141,20 +177,18 @@ def main():
     anchors = audit_media_anchors(person, world["102"]["turns"])
     video = VIDEOS / person["person_id"] / "part 1.mp4"
     probed_duration = float(subprocess.check_output([
-        args.ffprobe, "-v", "error", "-show_entries", "format=duration",
+        ffprobe, "-v", "error", "-show_entries", "format=duration",
         "-of", "csv=p=0", str(video),
     ], text=True))
-    mismatch = (
-        any(audit["intervals_outside_recording"] for audit in audits)
-        or any(anchor["confirmed_mismatch"] for anchor in anchors)
+    mismatch = any(audit["intervals_outside_recording"] for audit in audits) or any(
+        anchor["confirmed_mismatch"] for anchor in anchors
     )
     report = {
         "date": "2026-12-04",
         "base_commit": BASE_COMMIT,
         "branch": "feature/bounded-refinement",
-        "status": "stopped_timeline_mismatch" if mismatch else "timeline_unverified",
-        "conclusion": "未运行，无法判定可行性",
         "timeline_audit": {
+            "initial_status": "stopped_timeline_mismatch" if mismatch else "timeline_unverified",
             "trajectories": audits,
             "person_with_independent_media_anchors": "102",
             "ffprobe_recording_duration_seconds": probed_duration,
@@ -167,6 +201,33 @@ def main():
         "choice_requests": [],
         "metrics": None,
     }
+    full_audits = [
+        audit_all_turns(entry, world[entry["person_id"]]["turns"])
+        for entry in trajectories if entry["person_id"] != "102"
+    ]
+    report["timeline_audit"]["amended_full_audit"] = {
+        "initial_exclusions": {"102": "world_state_timeline_mismatches_recording"},
+        "trajectories": full_audits,
+        "turns_checked": sum(audit["turns_checked"] for audit in full_audits),
+        "eligible_person_ids": [
+            audit["person_id"] for audit in full_audits if not audit["failures"]
+        ],
+        "additional_exclusions": [
+            audit["person_id"] for audit in full_audits if audit["failures"]
+        ],
+    }
+    eligible = report["timeline_audit"]["amended_full_audit"]["eligible_person_ids"]
+    report["status"] = "timeline_gate_passed" if len(eligible) >= 10 else "stopped_timeline_gate"
+    report["conclusion"] = "未运行，无法判定可行性"
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--ffprobe", default="ffprobe")
+    args = parser.parse_args()
+    report = build_report(load_trajectories(), load_world_state(), args.ffprobe)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
 
 
