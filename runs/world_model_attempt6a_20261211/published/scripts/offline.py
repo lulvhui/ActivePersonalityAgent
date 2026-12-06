@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 
@@ -9,7 +10,7 @@ OUT = Path(__file__).resolve().parents[1]
 ROOT = OUT.parents[2]
 PRIOR = ROOT / "runs/world_model_attempt3_20261205/published"
 ALIGNMENT = Path("/tmp/apa-wm/runs/riiv_alignment3_20261210/full_gpu/people")
-sys.path.insert(0, str(PRIOR / "scripts"))
+sys.path.insert(1, str(PRIOR / "scripts"))
 
 from anchor import ACQUISITION, decode_observation, projected_trajectory, read, write
 from experiment import examiner_rules
@@ -30,7 +31,7 @@ def discover():
         path = ACQUISITION / relative
         digests[relative] = sha256(path.read_bytes()).hexdigest()
         for row in read(path)["samples"]:
-            family, pid = row["sample_id"].split(":")[0], row["sample_id"].split(":")[-1]
+            family, *_, pid = row["sample_id"].split(":")
             if family != "IELTS" or row["status"] not in ("complete", "reused_complete"):
                 continue
             trajectory = projected_trajectory(row["source"])
@@ -53,7 +54,6 @@ def guidance_cache():
         row = read(path)
         if row["status"] != "valid":
             continue
-        import json
         data = json.loads(row["request"]["messages"][1]["content"])
         key = (data["previous_question"], data["current_question"], data["next_question"])
         for dimension, value in row["parsed"].items():
