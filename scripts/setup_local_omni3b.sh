@@ -37,7 +37,7 @@ export PIP_CACHE_DIR="$AMP_ROOT/cache/pip"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 "$AMP_ENV/bin/python" -m pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url "$AMP_TORCH_INDEX"
 "$AMP_ENV/bin/python" -m pip install -r "$AMP_ROOT/requirements-local-omni3b.txt"
-"$AMP_ENV/bin/python" -m pip install -e "$AMP_ROOT[jev]"
+"$AMP_ENV/bin/python" -m pip install -e "$AMP_ROOT"
 "$AMP_ENV/bin/python" -m pip check
 "$AMP_ENV/bin/python" -m pip freeze > "$AMP_ROOT/runs/conda_setup/packages.txt"
 "$AMP_CONDA_ROOT/bin/conda" config --set auto_activate_base false
